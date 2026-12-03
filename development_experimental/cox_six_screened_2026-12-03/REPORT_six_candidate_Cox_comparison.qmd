@@ -1,0 +1,131 @@
+---
+title: "Confidence limits after screening six Cox subgroups"
+subtitle: "Gaussian reference and 3,000 fitted trials"
+date: "2026-12-03"
+date-format: "MMMM D, YYYY"
+format:
+  pdf:
+    pdf-engine: xelatex
+    latex-auto-install: false
+    fontsize: 10pt
+    geometry: margin=0.82in
+    colorlinks: true
+    keep-tex: false
+---
+
+## Selected subgroup
+
+Ordinary-scale calibration substantially shortened the original IJ lower-bound deduction. Its fitted coverage fell below the nominal 95% at each gap. Calibration on the IJ scale lost more lower coverage, especially at the true tie. The unshifted simultaneous lower bound was closer to the unadjusted estimate than the ordinary-calibrated bound in all three fitted designs.
+
+**Table 1.** Maximal effect with screening, averaged over the identity of the selected subgroup.
+
+{{< include main_table.qmd >}}
+
+\newpage
+
+## Clinical interpretation
+
+{{< include manuscript_text.qmd >}}
+
+![Selected-subgroup lower bounds by design. Open symbols denote the Gaussian reference and filled symbols the fitted trial. Bars extend one integration or Monte Carlo SE in each direction. Some bars are smaller than their symbols.](figures/six_candidate_lower_limits.png){width=98%}
+
+\newpage
+
+## Where the tails differ
+
+**Table 2.** Two-sided coverage (%) for the nominal 95% intervals. Each cell gives Gaussian reference / fitted Cox. Interval availability is the same for all six procedures within each design and target.
+
+| Reporting target and method | $k=-1$ | $k=0$ | $k=+1$ |
+|:---|---:|---:|---:|
+| *Selected* | | | |
+| Unadjusted | 93.9 / 91.9 | 90.1 / 90.0 | 94.2 / 93.5 |
+| Simultaneous | 98.4 / 98.3 | 97.5 / 98.1 | 98.3 / 98.0 |
+| MR-shifted simultaneous | 97.8 / 97.2 | 98.8 / 99.0 | 99.0 / 98.9 |
+| Original IJ | 96.2 / 95.3 | 99.8 / 100.0 | 99.1 / 98.9 |
+| Calibrated IJ | 92.0 / 89.9 | 93.7 / 93.2 | 93.5 / 91.8 |
+| Calibrated ordinary | 91.1 / 90.1 | 96.2 / 96.8 | 92.8 / 91.4 |
+| *Complement* | | | |
+| Unadjusted | 94.9 / 94.0 | 95.0 / 96.1 | 94.6 / 93.2 |
+| Simultaneous | 98.7 / 98.8 | 98.8 / 99.3 | 98.7 / 98.9 |
+| MR-shifted simultaneous | 98.3 / 98.5 | 98.3 / 98.1 | 98.1 / 97.7 |
+| Original IJ | 99.9 / 100.0 | 99.9 / 100.0 | 99.9 / 99.8 |
+| Calibrated IJ | 94.2 / 93.2 | 92.9 / 92.0 | 93.6 / 92.1 |
+| Calibrated ordinary | 94.6 / 94.3 | 94.2 / 93.8 | 94.2 / 92.6 |
+
+At $k=-1$, the selected ordinary interval missed through its lower endpoint in 3.49% of fitted reports and through its upper endpoint in 6.46%. At the tie these errors fell to 2.90% and 0.29%. Unadjusted upper bounds covered in every selected fitted report, even as the corresponding lower coverage fell to 80.4% at the tie. The calibrated IJ two-sided selected interval covered only 89.9% at $k=-1$. Its complement coverage ranged from 92.0% to 93.2%, with lower-endpoint error as high as 5.22% at the tie.
+
+For the complement, the ordinary calibrated lower coverage was 94.7%, 93.3% and 93.7%; the upper coverage was 93.7%, 95.4% and 93.5%. Ordinary-scale interval widths averaged 0.602, 0.636 and 0.598, versus 1.09, 1.08 and 1.06 for original IJ. MR also reduced the magnitude of complement bias at every gap. The fitted biases moved from $(-0.025,-0.026,-0.031)$ to $(-0.002,0.001,-0.012)$. Complete estimates and Monte Carlo errors for this target appear in the separate supplementary table and its CSV.
+
+\newpage
+## Population targets and the fixed trial design
+
+The 400 subjects occupy the biomarker-by-age strata $(1,1),(1,0),(0,1),(0,0)$ in counts 20, 40, 80 and 260. Treatment $A$ is randomized in equal numbers in each stratum. Conditional on stratum $j$ and treatment, event and censoring times are independent exponentials with rates $0.035\exp(A\delta_j)$ and 0.025. Follow-up ends at the first of these times. For the three designs, the four log hazard ratios are
+
+| $k$ | $(1,1)$ | $(1,0)$ | $(0,1)$ | $(0,0)$ |
+|---:|---:|---:|---:|---:|
+| $-1$ | 0.8 | 0.21337017 | 0.74531939 | 0.1 |
+| $0$ | 0.8 | 0.21337017 | 0.3 | 0.1 |
+| $+1$ | 0.8 | 0.73678881 | 0.3 | 0.1 |
+
+The six candidates in order are biomarker positive (60), age at most 65 (100), biomarker negative (340), age above 65 (300), biomarker negative and age at most 65 (80), and biomarker negative and age above 65 (260). The screen admits estimates at least $\Phi^{-1}(0.95)s_g$, corresponding to zero effect thresholds and consistency probability 0.90. The largest admitted coefficient wins. The inclusive size cutoff retains the 60-subject subgroup. Distinct membership sets enter without further similarity or minimum-event filtering. Positive effects indicate greater treatment hazard.
+
+For membership set $g$, including a complement, the target $b_g$ solves the population treatment-only partial-score equation
+$$
+ E\!\int 1_g\{A-e_g(t;b_g)\}\,dN(t)=0,\quad
+ e_g(t;b)=\frac{E[1_g A Y(t)e^{Ab}]}{E[1_g Y(t)e^{Ab}]} .
+$$
+This allows heterogeneous conditional hazards within $g$. The population influence includes both the event term and its risk-set adjustment. Specifically, with $d\Lambda_g=E(1_g\,dN)/E(1_gY e^{A b_g})$ and $J_g=\int e_g(1-e_g)E(1_g\,dN)$, the subject contribution before division by sample size is
+$$
+ \phi_g=J_g^{-1}1_g\int (A-e_g)\{dN-Y e^{A b_g}\,d\Lambda_g\}.
+$$
+The reference uses $V=\sum_a p_a\operatorname{Cov}(\phi\mid a)/400$, where $a$ indexes the eight stratum-by-treatment types. In fitted trials the native Cox treatment DFBETAs $d_{ig}$ include the risk-set contributions and are zero outside the fitted set. For a subject in type $a$, the multiplier input is $\psi_{ig}=\sqrt{n_a/(n_a-1)}(d_{ig}-\bar d_{ag})$. Thus $\widehat V=\Psi^\top\Psi$ and $s_g=\|\psi_g\|$. The same subject multipliers drive all twelve coordinates. Fitted thresholds are held fixed within each trial as the entire family is rescreened at each state.
+
+## Correction, studentization and calibration
+
+Let $x$ be a parent coefficient vector, $h$ its winner, $D$ a centered perturbation, and $w$ the winner at $x+D$. Write $j(h)=h$ or $6+h$ for the selected target or its induced complement. On the usable set $A$ containing successful reselections with both reporting coordinates estimable, define
+$$
+ F=D_{j(w)}+D_{j(h)},\qquad b(x)=E(F\mid A,x),\qquad
+ \widetilde\beta_{j(h)}=x_{j(h)}-b(x).
+$$
+Both terms use the same draws. The IJ uses the centered residual $b(x)-F$. In a practical bank with $m$ usable draws and subject multipliers $G$, let $r=b-F$. The original raw variance is the squared norm of the empirical centered covariance between $G$ and $r$, using divisor $m$. The finite-bank variance subtracts $400\sum r^2/m^2$ from that raw variance. The native variance-source rule first uses a positive corrected variance, then a positive raw variance, then the fitted ordinary variance when available.
+
+For each successful first-layer winner $w$, the common numerator is $D^*_{j(w)}-b(x+D^*)$. Its reference coefficient is the immediate parent's unadjusted $x_{j(w)}$. The IJ procedure divides by the child IJ scale; the ordinary procedure divides by $s_{j(w)}$. Each endpoint subtracts its empirical root quantile times the matching *observed* scale from the observed MR center. Lower and upper bounds use the .95 and .05 quantiles; two-sided intervals use .975 and .025. The simultaneous comparison takes maxima, negative minima or maxima of absolute standardized perturbations across six coordinates within the reporting family. Shifting its center leaves its critical values and scales identical. Selection and complement each have a separate six-coordinate benchmark.
+
+## Gaussian integration and its accuracy
+
+Outer states follow $N(\beta,V)$. The candidate block has rank six and the 12-coordinate covariance rank eight at every gap. Write the perturbations as $D_g=L_g Z$ and $D_c=L_c Z+E U$ for independent standard Gaussian $Z$ of dimension six and $U$ of dimension two. Conditional on $Z$, the success region and selected identity are fixed. Let $F_Z=E(F\mid Z)$ and $v=e_h+\{P(w=j\mid A)\}_{j=1}^6$. Then $b=E(F_Z\mid A)$ and
+$$
+ s_{\mathrm{IJ}}^2=\|\operatorname{Cov}(Z,F_Z\mid A)\|^2
+ +1_{\{\mathrm{complement}\}}v^\top E E^\top v .
+$$
+Here $E$ denotes the six complement rows of the residual loading. The second term integrates the complementary innovations analytically. Integrating over winner regions uses the known unconditional first and cross-moments of $2D_{j(h)}$ as control variates. First-layer and outer perturbations retain all eight innovations. These calculations approximate the ideal population resampling functional by randomized integration, with no finite-bank IJ subtraction.
+
+The primary integration uses 12 independent triples of scrambled Sobol nets per design, each with 2,048 outer, 1,024 first-layer and 1,024 inner points. Within a scramble, common nodes pair the procedures. Simultaneous cutoffs use a separate 131,072-point net. Reported integration SEs use between-scramble variation, including the random denominator for success-conditioned means. The paired resolution check uses the same first 1,024 outer points in eight scrambles and changes both internal resolutions to 512 or 2,048. Resolution sensitivity is distinct from between-scramble SE. The separate historical check uses eight independent 32,768-point outer nets and 2,048-point inner nets per gap. Doubling the time-integration grid changed any working target by at most $3.3\times10^{-12}$ and any covariance entry by $3.5\times10^{-9}$. Direct moment sums agreed with the control-variate implementation on standardized test nodes for both targets.
+
+## Practical implementation and reproducibility
+
+The standalone clinical entry point receives the observed subject table and three explicit Gaussian banks. Each trial fits the native treatment-only Cox models using Efron ties and the default time correction. Observed analysis and first-layer recalculation each use 5,000 inner draws. Calibration uses 1,000 first-layer draws, reusing the same inner bank across those states and the same first-layer draws across methods. Empirical calibration and simultaneous critical values use type-1 quantiles. Nonselection yields no interval for either target. Every attempt has an immutable trial record. Original historical trial streams were unavailable in the authorized materials. Fresh L’Ecuyer-CMRG streams with seed 12120361 therefore support pairing across methods within this campaign, without replicate pairing to the historical study.
+
+Practical simulation fidelity was checked at the analysis interface. Hazards, effects, gap labels and population covariances enter generation, theoretical integration and scoring only. The empirical covariance was checked against a separate within-type calculation; observed two-term MR and both target IJ scales were checked against the native package helpers. The tests exercise the inclusive screen boundary and an empty screen. The numerical comparisons comprise an ideal Gaussian reference and the fitted-Cox finite-bank procedure. A separate Gaussian finite-bank experiment would be needed to isolate the contribution of finite banks to a difference between them.
+
+\newpage
+
+## Precision, availability and computing cost
+
+Among 1,000 attempted fitted trials per gap, 945, 689 and 887 produced a subgroup. Every one of these trials produced all six intervals for both targets. All 12 native coefficients were finite on every attempt. Every usable observed and first-layer IJ variance used the positive finite-bank corrected source. No trial-level error or warning reached the runner. The native Cox helper suppresses fit-level warnings internally, so their frequency cannot be recovered from the runner's warning log.
+
+| Fitted-Cox diagnostics | $k=-1$ | $k=0$ | $k=+1$ |
+|:---|---:|---:|---:|
+| Usable first-layer states / attempted | 892,066 / 945,000 | 600,950 / 689,000 | 808,581 / 887,000 |
+| States switching the observed winner | 317,140 | 235,510 | 198,179 |
+| Selected ordinary lower bounds covering / available | 874 / 945 | 644 / 689 | 828 / 887 |
+| Monte Carlo SE of this coverage (percentage points) | 0.858 | 0.942 | 0.837 |
+| Reference integration SE (percentage points) | 0.064 | 0.058 | 0.035 |
+| Ordinary minus IJ calibrated lower coverage (points) | 2.01 | 5.08 | 2.71 |
+| Paired Monte Carlo SE (points) | 0.481 | 0.837 | 0.545 |
+
+Doubling both internal integration resolutions changed the reference selected ordinary lower coverage by $-0.013,-0.035,+0.014$ percentage points on the matched outer states. Across both calibrated procedures, both targets and all three coverage summaries, the largest absolute matched change was 0.141 points. These are numerical checks, not certified error bounds. The independent historical calculation reproduced the supplied selection and nonselection probabilities within 0.034 percentage points, the two lower coverages within 0.019 points, the biases within 0.00051 and the mean selected size within 0.032 subjects. The primary reference estimates in Table 1 use the *same* integration trials for its original and calibrated procedures.
+
+The practical campaign took 738 seconds with 76 dataset workers on a 64-physical-core, 128-logical-CPU host. It averaged 72.0 CPU cores in use. Peak sampled aggregate proportional memory was 46.6 GiB (summed RSS 51.2 GiB). Dataset elapsed times had mean 17.7 s, median 20.4 s and maximum 32.9 s. The simulation used R 4.6.2, survival 3.8.13 and forestsearch 0.5.0 from the experimental checkout. Gaussian and practical analyses ran independently. Gaussian integration records retain individual scramble times.
+
+The code and records accompanying this report give covered and available counts, numerical and Monte Carlo SEs, paired discordances, two-sided tail errors, and within-trial signed distances from both centers. They also retain the complete transition counts and the two MR terms. Postprocessing verified all unadjusted centers against native interval midpoints and all four simultaneous-limit shifts against the MR center shift. A one-position CSV indexing error found by these checks was corrected from the frozen records before scoring. Protected-source verification matched all 125 baseline R files. Results apply to the fixed design, candidate family, screening rule and three scenarios studied here.
