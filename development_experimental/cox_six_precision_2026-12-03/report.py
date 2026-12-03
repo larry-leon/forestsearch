@@ -122,6 +122,10 @@ def generate(folder,n,baseline=None):
     doc+=table(gap_header,rows)
     doc+="\n\nAll original analysis sources were checked against their frozen hashes. Generation and inference for historical stream 1 reproduced its saved fields. Scoring the original 3,000 records recovered their full-precision point, coverage, paired, and selection summaries. Every reported trial has a unique stream index and gap/replicate pair. Statistical failures stay in the attempted denominator. Two-sided cover counts were also checked directly from interval endpoints. Individual operating-characteristic SEs use the empirical standard deviation divided by the square root of the available trial count. Paired SEs use within-trial differences on common records.\n\n"
     doc+="The full-precision CSVs distinguish absence of a winner from unavailability following identification. Coverage numerators are in the sum column of metrics.csv. Source-specific counts, transition frequencies, retained MR terms and common-availability results accompany both milestones. The loader records warnings propagated by the clinical interface. Warnings suppressed inside the native Cox fit cannot be enumerated retrospectively.\n"
+    runtime_path=folder/"runtime.csv"
+    if runtime_path.exists() and runtime_path.stat().st_size>2:
+        timing=pd.read_csv(runtime_path)
+        doc+="\nAcross completed extension stages through this milestone, monitored production took "+f"{timing.wall_seconds.sum()/60:.1f} minutes. The peak sampled aggregate proportional memory was {timing.peak_sum_pss_gib.max():.1f} GiB; the configured maximum was 76 dataset workers, one BLAS/OpenMP thread each. This excludes the original 3,000-trial campaign and subsequent scoring and rendering.\n"
     stem=f"REPORT_cox_six_precision_{n}_per_gap_2026-12-03_v01"
     (folder/(stem+".qmd")).write_text(doc)
     quantities=[("raw","Unadjusted estimate"),("mr","MR estimate"),("bias_raw","Unadjusted bias"),("bias_mr","MR bias"),

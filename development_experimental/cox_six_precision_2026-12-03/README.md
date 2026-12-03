@@ -1,6 +1,6 @@
 # Six-candidate Cox precision extension
 
-This study extends the frozen six-candidate screened trial analysis on the forestsearch experimental branch. The clinical specification, analysis code, banks, original trial records and Gaussian reference are those in the sibling cox_six_screened_2026-12-03 folder at f08d4dec31aebe535e83f65af611b0bc6a303711. The extension imports the original production generator and inference task from their hash-checked source. The two workers' limits are 76 dataset processes and one BLAS/OpenMP thread per process.
+This study extends the frozen six-candidate screened trial analysis on the forestsearch experimental branch. The clinical specification, analysis code, banks, original trial records and Gaussian reference are those in the sibling cox_six_screened_2026-12-03 folder at f08d4dec31aebe535e83f65af611b0bc6a303711. The extension imports the original production generator and inference task from their hash-checked source. Production uses up to 76 dataset workers with one BLAS/OpenMP thread each.
 
 ## Run or resume
 
@@ -10,7 +10,7 @@ From the forestsearch repository root, run
 bash development_experimental/cox_six_precision_2026-12-03/run_all.sh
 ```
 
-The default work directory is ~/Downloads/mr_parallel/cox_six_precision_2026-12-03/campaign. An absolute work directory can be passed as the first argument. Per-trial checkpoints are atomic. Valid statistical failures are completed attempts. The dispatch ledger identifies exact-stream retries after interruptions. Invalid checkpoint files are quarantined and a second infrastructure failure stops the affected batch. The full 5,000-per-gap summary, its checksum manifest and rendered documents are saved before extending through 10,000 per gap.
+The default work directory is ~/Downloads/mr_parallel/cox_six_precision_2026-12-03/campaign. An absolute work directory can be passed as the first argument. Per-trial checkpoints are atomic. Valid statistical failures are completed attempts. The dispatch ledger identifies exact-stream retries after interruptions. Invalid checkpoint files are quarantined and at most two dispatches per index are allowed. The full 5,000-per-gap summary, its checksum manifest and rendered documents are saved before extending through 10,000 per gap.
 
 ## Trials and records
 
