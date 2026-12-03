@@ -1,0 +1,73 @@
+---
+title: "S4 maximal-effect screening"
+subtitle: "Observed-search and scoring validation before the 20-trial pilot"
+date: "2026-12-03"
+format:
+  pdf:
+    geometry: margin=0.85in
+    fontsize: 11pt
+    pdf-engine: pdflatex
+    latex-auto-install: false
+    colorlinks: true
+execute:
+  echo: false
+---
+
+## Which family enters the multiplier calculation?
+
+The revised S4 search requires at least 10 observed events in each treatment arm. The release 0.5.0 MR interface reconstructs a larger family, omitting both arm minima. On historical trial ID 1, this choice changed the selected identity on **15 of 256 identical Gaussian perturbations**. One of those changes was between a selected subgroup and no return. A decision about the multiplier family is needed before estimating the operating characteristics of the six interval procedures.
+
+| Trial ID 1 diagnostic | Result |
+|---|---:|
+| Distinct memberships after baseline preprocessing | 979 |
+| Meeting both observed event minima | 956 |
+| Passing both HR screens in the observed data | 1 |
+| No winner in 256 perturbations, observed event minima held fixed | 9 |
+| No winner in the same perturbations, event minima omitted | 8 |
+| Winners failing the observed event minima under the larger family | 15 |
+
+The recommended convention is to condition on the observed event-eligible family. Within that family, each draw would reapply the HR and consistency screens and rank the qualifying effects. The event counts use outcomes and would be recorded as observed minimum information. This is an explicit change from the release's MR reconstruction. The alternative is to preserve the historical asymmetry and allow fits below the event minima to enter MR. The paired diagnostic varied only the event filter. It kept the clinical data, baseline family, coefficient perturbations, fitted scales and numerical screening rule identical.
+
+**Pilot status.** The prespecified IDs are 1–20. One historical dataset was generated and retained for the observed-search, scoring and gate checks. Zero datasets have completed the six-procedure pilot. IDs 2–20 remain ungenerated. Production MR estimates, interval endpoints, signed distances, coverage, tail errors, fallback frequencies and pilot-based resource projections for 500 or 1,000 trials are pending. The 256 diagnostic perturbations provide no coverage denominator.
+
+\newpage
+
+## What was verified
+
+**Candidate preprocessing and replay.** The experimental path retains baseline prevalence, positive variance, structural redundancy and the strict historical size rule $n_g>60$. Exact duplicates of the observed memberships retain the first expression in native order, with simpler conjunctions enumerated first. Distinct memberships of equal size and complexity survive. In trial 1, 656 of the 979 rows shared a size-and-complexity key with an earlier row. Each retained expression reproduced its subject membership when evaluated independently. The observed event gate uses $d_{0g}\geq 10$ and $d_{1g}\geq 10$.
+
+The legacy optional near-duplicate reduction rounded columns 2–10 at tolerance 0.001 and discarded repeated keys. These columns include event counts, survival medians, estimated HR and interval endpoints. This is outcome-dependent. The experimental code uses none of these summaries to eliminate near-duplicates. See `R/subgroup_consistency_helpers.R`, function `remove_near_duplicate_subgroups()`.
+
+For a fitted log HR $b$, robust influence norm $s_g$, and threshold $c=\log(0.80)$, the supported closed-form consistency rate is
+
+$$P_g(b)=\max\{0,2\Phi((b-c)/s_g)-1\}.$$
+
+Observed admission requires $b>\log(0.90)$ and $\operatorname{round}(P_g(b),2)\geq 0.90$. The greatest qualifying $b$ wins. Exact ties favor fewer conditions, then the original candidate order. This reproduces the revised generator's resample-consistency path. Its 400-split argument does not request 400 literal splits on that path. The legacy MR reconstruction uses an inclusive effect floor and an effective half-rounding boundary. These boundary conventions remain distinct. Source locations include `R/subgroup_search.R` lines 702–739, `R/consistency_resample.R` line 456, and `R/forestsearch_main.R` lines 3919–3939 in the release.
+
+Conformance checks passed for distinct equal-size candidates, exact ties, gate boundaries, no winner, unavailable complements, and zero or one usable draw. The existing scalar-reference tests checked each first-level and inner reselection in their reserved fixtures. An explicit conditional-family option in `mr_exp_forest_analyze()` also passed a small two-covariate conformance test. Its observed MR/IJ outputs, calibration states and all 12 interval rows matched an independently filtered engine call exactly. The paired S4 probe used one multiplier per subject shared across candidate coefficients. The recorded trial and all practical fits received observed columns only.
+
+**DGM and provenance.** The original revised batch and combine blobs are `d9446e92` and `52de6afa`. The generator uses the GBSG M1 AFT alternative, the original GBSG baseline distribution, and low ER (at or below its first quartile) together with premenopausal status for the true harm region. The seven baseline variables are ER, age, menopausal status, PGR, nodes, size and grade. Search allows up to two conditions, forces the recorded menopausal, ER and PGR cuts, and uses the ten-quantile ER grid. There are 500 subjects, maximum entry at month 24, administrative cutoff at month 84, censoring adjustment $\log(1.5)$, and zero noise covariates. The superpopulation seed is 8316951. Generation uses the original worker RNG kind and seed 8316951 plus trial ID. All 491 source-manifest hashes and 493 ZIP entries verified. The August manuscript payload (MD5 `e81bc970dc9ed12d5b6eb721f633a123`) is already present byte-for-byte in forestsearch. The November release report identifies the revised reference by MD5 prefix `3eac501b`. The supplied August payload is distinct from that revised reference.
+
+\newpage
+
+## Scoring the subgroup actually selected
+
+The revised generator uses 100,000 superpopulation subjects. Its interaction parameter was 0.568, calibrated to a harm-region marginal HR of 1.00. The generated population benchmark was 1.00045 and the historical evaluation frame gave 1.00289 for that region. The latter frame uses seed 20260628. The original generator emitted six convergence warnings during DGM preparation. The calibration and scoring returned finite values. These warnings are recorded separately from clinical fit failures.
+
+Both the experimental observed search and the native public search selected $3<\mathrm{nodes}\leq5$ on trial 1. The stored expression is `{nodes <= 5} & !{nodes <= 3}`. Scoring used this rule on the historical full evaluation frame and used its logical complement for the second target. The independently fitted Efron Cox coefficients agreed with the logarithms of the native scoring helper's HRs to within $10^{-10}$.
+
+| Quantity | Selected subgroup | Induced complement |
+|---|---:|---:|
+| Trial subjects | 73 | 427 |
+| Control / treatment events | 23 / 20 | 126 / 91 |
+| Trial unadjusted log HR | 0.368 | -0.553 |
+| Trial robust SE | 0.297 | 0.137 |
+| Evaluation-frame subjects | 14,368 | 85,632 |
+| Evaluation-frame log HR | -0.463 | -0.387 |
+| Evaluation-frame robust SE | 0.0224 | 0.00978 |
+| Even-row half-frame log HR | -0.434 | -0.389 |
+| Odd-row half-frame log HR | -0.492 | -0.384 |
+
+The scoring reference is a finite-frame estimate. Its robust SE and the half-frame fits describe the scale of numerical sampling variability. They do not bound error relative to an infinite GBSG population. The selected subgroup's reference differs materially from the effect targeted when generating the true harm region.
+
+The production configuration remains 5,000 inner Gaussian draws and 1,000 calibration draws. Under a fixed eligible-family convention, simultaneous calibration would use every admissible subgroup coefficient together with its induced complement, preserving subject-level cross-covariances. The determination of coverage awaits the event-family decision and the resulting pilot. Protected-source verification passed for all 125 legacy R files.

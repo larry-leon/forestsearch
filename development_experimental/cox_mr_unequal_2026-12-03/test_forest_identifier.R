@@ -96,8 +96,8 @@ s <- mr_exp_forest_selector(f,c(1L,1L),effect_floor=-5,consistency_floor=0,p_sta
 stopifnot(is.na(s(matrix(rep(qnorm((1+.8949)/2),2),2))),
           s(matrix(c(qnorm((1+.8951)/2),-1),2))==1L)
 collision <- f; collision$candidates<-list(1:8,2:9)
-stopifnot(inherits(try(mr_exp_forest_selector(collision,c(1,1),effect_floor=0,
-          consistency_floor=0,p_star=.5),silent=TRUE),"try-error"))
+independent <- mr_exp_forest_selector(collision,c(1,1),effect_floor=0,consistency_floor=0,p_star=.5)
+stopifnot(identical(independent(cbind(c(4,3),c(3,4),c(4,4))),c(1L,2L,1L)))
 # Deliberately sparse multiplier banks exercise observed and calibration masking.
 fit <- mr_exp_forest_fit(df,dat$candidates,mr_exp_cox_spec)
 s <- mr_exp_forest_selector(fit,c(1,1),"maxeffCons",effect_floor=-5,consistency_floor=-4,p_star=.5)
@@ -129,4 +129,4 @@ expected <- lapply(c(167,334),function(cut) which(d$age_index<=cut))
 stopifnot(length(ff$candidates)==4L,all(vapply(expected,function(ix)
  any(vapply(ff$candidates,setequal,logical(1),y=ix)) &&
  any(vapply(ff$candidates,setequal,logical(1),y=setdiff(seq_len(n),ix))),logical(1))))
-cat("PASS: strict floor, rounded Pcons, fewest-cut tie, no winner, zero/one usable draws, missing complement, ambiguous duplicate guard, two empirical quantile cuts in both directions.\n")
+cat("PASS: strict floor, rounded Pcons, fewest-cut tie, no winner, zero/one usable draws, missing complement, distinct equal-size candidates, two empirical quantile cuts in both directions.\n")

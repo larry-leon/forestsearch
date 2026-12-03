@@ -44,7 +44,27 @@ mr_exp_forest_family <- function(data, variables, maxk=2L, n.min=60L, minp=.025,
     }
     ledger[[i]] <- data.frame(label=label,K=ncol(x),n=length(ix),status=why)
   }
-  list(candidates=fam,ledger=do.call(rbind,ledger),cut_names=colnames(Z),cut_expressions=fs$confs,focus=focus)
+  ledger <- do.call(rbind,ledger)
+  # Resolve expressions against the actual cut grid of this dataset. Different
+  # expressions can share membership here and disagree in the scoring population.
+  terms <- setNames(native$FS_labels(colnames(Z), fs$confs), colnames(Z))
+  ledger$expression <- vapply(strsplit(ledger$label," & ",fixed=TRUE),
+    function(x) paste(terms[x],collapse=" & "), character(1))
+  list(candidates=fam,ledger=ledger,cut_names=colnames(Z),cut_expressions=fs$confs,focus=focus)
+}
+
+# Observed minimum information is distinct from baseline preprocessing and
+# from the HR/Pcons gates. Return the observed gate without imposing a replay law.
+mr_exp_forest_event_counts <- function(data,candidates,treatment,event,d0.min=10L,d1.min=10L) {
+  a <- data[[treatment]]
+  e <- data[[event]]
+  minima <- c(d0.min,d1.min)
+  stopifnot(length(a)==nrow(data), length(e)==nrow(data),all(a %in% 0:1),all(e %in% 0:1),
+    length(minima)==2L,all(is.finite(minima)),all(minima>=0 & minima==floor(minima)))
+  d0 <- vapply(candidates,function(ix) sum(e[ix]==1 & a[ix]==0),integer(1))
+  d1 <- vapply(candidates,function(ix) sum(e[ix]==1 & a[ix]==1),integer(1))
+  data.frame(label=as.character(names(candidates)),d0=unname(d0),d1=unname(d1),
+             event_eligible=unname(d0>=d0.min & d1>=d1.min))
 }
 
 # Assemble the two coordinates associated with each identity using the native
@@ -103,13 +123,10 @@ mr_exp_forest_selector <- function(fit,K,focus=c("maxeffCons","maxeff"),effect_f
     stopifnot(length(effect_floor)==1L,is.finite(effect_floor),length(consistency_floor)==1L,
               is.finite(consistency_floor),length(p_star)==1L,p_star>0,p_star<=1,
               length(digits)==1L,is.finite(digits),digits>=0,digits==as.integer(digits))
-    # Screening-mode near-duplicate removal uses rounded nuisance summaries.
-    # Unique (K,n) separates each row before those other keys enter.
-    if(anyDuplicated(data.frame(K=K,n=lengths(fit$candidates))))
-      stop("Ambiguous native near-duplicate keys (K,n); additional per-state summaries required")
+
   }
   priority <- order(K,seq_len(G))
-  function(states) {
+  function(states,return_eligibility=FALSE) {
     stopifnot(is.matrix(states),nrow(states)==G)
     eligible <- is.finite(states) & is.finite(fit$se_sub)
     if(screen) {
@@ -118,6 +135,7 @@ mr_exp_forest_selector <- function(fit,K,focus=c("maxeffCons","maxeff"),effect_f
       eligible <- eligible & states>effect_floor & round(rate,digits)>=p_star
     }
     eligible[is.na(eligible)] <- FALSE
+    if(return_eligibility) return(eligible)
     states[!eligible] <- -Inf
     h <- priority[max.col(t(states[priority,,drop=FALSE]),ties.method="first")]
     h[colSums(eligible)==0] <- NA_integer_
@@ -186,13 +204,58 @@ mr_exp_forest_layers <- function(fit,selector,observed_bank,star,inner) {
     intervals=rbind(endpoints[,names(ordinary)],ordinary),full_family_available=full)
 }
 
+# Observed clinical analysis for the event-screened Cox identifier. Keep the
+# observed information mask explicit so it cannot be confused with a baseline
+# restriction or an implicit choice of multiplier family.
+mr_exp_forest_observed <- function(data,variables,spec,maxk=2L,n.min=60L,minp=.025,
+                                   jcuts=NULL,cut_args=list(),d0.min=10L,d1.min=10L,
+                                   effect_floor,consistency_floor,p_star,digits=2L) {
+  stopifnot(identical(spec$outcome_type,"survival"))
+  family <- mr_exp_forest_family(data,variables,maxk,n.min,minp,"maxeffCons",jcuts,cut_args)
+  rows <- family$ledger[family$ledger$status=="eligible",,drop=FALSE]
+  counts <- mr_exp_forest_event_counts(data,family$candidates,spec$treat.name,spec$event.name,
+                                       d0.min,d1.min)
+  stopifnot(identical(rows$label,counts$label))
+  rows <- cbind(rows,counts[,c("d0","d1","event_eligible")])
+  retained <- which(rows$event_eligible)
+  result <- list(family=family,criteria=rows,retained=retained,winner=NA_integer_,
+                 expression=NA_character_,passed=integer())
+  if(!length(retained)) return(result)
+  fit <- mr_exp_forest_fit(data,family$candidates[retained],spec)
+  select <- mr_exp_forest_selector(fit,rows$K[retained],"maxeffCons",effect_floor,
+                                   consistency_floor,p_star,digits)
+  result$fit <- fit
+  result$select <- select
+  result$winner <- select(matrix(fit$beta_sub,ncol=1L))
+  # Read the same qualification map used by the per-state selector.
+  pass <- select(matrix(fit$beta_sub,ncol=1L),return_eligibility=TRUE)
+  result$passed <- which(pass[,1L])
+  if(!is.na(result$winner)) result$expression <- rows$expression[retained[result$winner]]
+  result
+}
+
 # Explicit analysis contract. Thresholds supplied here are on the coefficient
 # comparison scale, as in the native resolved admission object.
 mr_exp_forest_analyze <- function(data,variables,spec,observed_bank,star,inner,
                                   focus=c("maxeffCons","maxeff"),maxk=2L,n.min=60L,
                                   minp=.025,jcuts=NULL,cut_args=list(),effect_floor=NULL,
-                                  consistency_floor=NULL,p_star=NULL,digits=2L) {
+                                  consistency_floor=NULL,p_star=NULL,digits=2L,
+                                  d0.min=0L,d1.min=0L,event_replay=NULL) {
   focus <- match.arg(focus)
+  minima <- c(d0.min,d1.min)
+  stopifnot(length(minima)==2L,all(is.finite(minima)),all(minima>=0 & minima==floor(minima)))
+  if(any(minima>0L)) {
+    if(!identical(focus,"maxeffCons") || !identical(event_replay,"condition_on_observed")) {
+      stop("Positive event minima require maxeffCons and an explicit event_replay choice. ",
+           "The supported conditional construction is 'condition_on_observed'.")
+    }
+    prep <- mr_exp_forest_observed(data,variables,spec,maxk,n.min,minp,jcuts,cut_args,
+                                   d0.min,d1.min,effect_floor,consistency_floor,p_star,digits)
+    ans <- if(!length(prep$retained)) list(status="empty_information_family",winner=NA_integer_) else
+      mr_exp_forest_layers(prep$fit,prep$select,observed_bank,star,inner)
+    return(c(ans,list(family=prep$family,criteria=prep$criteria,retained=prep$retained,
+      fit=prep$fit,passed=prep$passed,expression=prep$expression,event_replay=event_replay)))
+  }
   family <- mr_exp_forest_family(data,variables,maxk,n.min,minp,focus,jcuts,cut_args)
   if(!length(family$candidates)) return(list(status="empty_family",family=family))
   fit <- mr_exp_forest_fit(data,family$candidates,spec)
