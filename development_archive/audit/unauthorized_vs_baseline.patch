@@ -1,0 +1,220 @@
+--- baseline/dina.R
++++ codex_unauthorized/dina.R
+@@ -236,12 +236,16 @@
+     beta_hat <- res$beta
+     sigma1 <- res$sigma1
+     sigma2 <- res$sigma2
++    score_contributions <- res$score_contributions
++    fold_id <- rep.int(1L, n)
+     n_eff <- n
+   } else {
+     folds <- .dina_make_folds(n, n_folds, seed)
+     beta_list <- vector("list", n_folds)
+     sigma1_list <- vector("list", n_folds)
+     sigma2_list <- vector("list", n_folds)
++    score_contributions <- matrix(0, nrow = n, ncol = d + 1L)
++    fold_id <- integer(n)
+ 
+     for (k in seq_len(n_folds)) {
+       train_idx <- folds$train[[k]]
+@@ -264,6 +268,14 @@
+       beta_list[[k]] <- res_k$beta
+       sigma1_list[[k]] <- res_k$sigma1
+       sigma2_list[[k]] <- res_k$sigma2
++      # Cross-fitted DINA is the equal-weight mean of fold-specific second-
++      # stage estimators. Retain the test-fold orthogonal score contribution
++      # for each subject, scaled by 1/K for that actual fold average. Nuisance
++      # functions are trained on the complementary fold; Neyman orthogonality
++      # makes their first-order contribution vanish under the stated regularity
++      # conditions. Fold membership is kept to make that construction auditable.
++      score_contributions[test_idx, ] <- res_k$score_contributions / n_folds
++      fold_id[test_idx] <- k
+     }
+ 
+     beta_mat <- do.call(rbind, beta_list)
+@@ -292,10 +304,18 @@
+   )
+   names(beta_hat) <- out_names
+   dimnames(vcov_beta) <- list(out_names, out_names)
++  colnames(score_contributions) <- out_names
++  rownames(score_contributions) <- as.character(seq_len(n))
+ 
+   out <- list(
+     coefficients   = beta_hat,
+     vcov           = vcov_beta,
++    score_contributions = score_contributions,
++    score_subject_id = seq_len(n),
++    fold_id        = fold_id,
++    score_contribution_type = if (cross_fitting && n_folds > 1L)
++      "cross-fitted second-stage orthogonal score; fold-average scaled by 1/K" else
++      "second-stage orthogonal score contribution",
+     family         = family,
+     n              = n,
+     d              = d,
+@@ -863,8 +883,13 @@
+   W_meat  <- (res_W * resp_res)^2
+   sigma1 <- crossprod(X_aug, W_bread * X_aug) / n_t
+   sigma2 <- crossprod(X_aug, W_meat  * X_aug) / n_t
++  score_i <- X_resW * resp_res
++  score_contributions <- tryCatch(
++    score_i %*% solve(n_t * sigma1),
++    error = function(e) matrix(NA_real_, n_t, ncol(X_aug)))
+ 
+-  list(beta = beta_hat, sigma1 = sigma1, sigma2 = sigma2)
++  list(beta = beta_hat, sigma1 = sigma1, sigma2 = sigma2,
++       score_contributions = score_contributions)
+ }
+ 
+ 
+@@ -921,7 +946,18 @@
+       matrix(NA_real_, length(beta_hat), length(beta_hat))
+     }
+   )
+-  list(beta = beta_hat, sigma1 = info_over_n, sigma2 = info_over_n)
++  score_i <- tryCatch(
++    as.matrix(stats::residuals(fit, type = "score")),
++    error = function(e) matrix(NA_real_, n_t, length(beta_hat)))
++  if (is.null(dim(score_i))) score_i <- matrix(score_i, ncol = length(beta_hat))
++  # Cox partial-likelihood score contributions mapped through the fitted
++  # information inverse. Their sum is zero up to numerical tolerance and they
++  # are aligned to X_test/Y_test row order.
++  score_contributions <- tryCatch(
++    score_i %*% fit$var,
++    error = function(e) matrix(NA_real_, n_t, length(beta_hat)))
++  list(beta = beta_hat, sigma1 = info_over_n, sigma2 = info_over_n,
++       score_contributions = score_contributions)
+ }
+ 
+ 
+--- baseline/dina_subgroup.R
++++ codex_unauthorized/dina_subgroup.R
+@@ -480,6 +480,27 @@
+ 
+   n_qualifying <- length(cand_n)
+ 
++  # Retain the size-eligible candidate family before the native DINA score
++  # screen. The observed selection below remains unchanged; the separate
++  # ledger lets multiplier draws re-evaluate candidates that failed m_diff.
++  cl0 <- .dina_collect_candidates(X = X, tau_hat = tau_hat,
++    covariates = covariates, m_diff = -Inf, n_min = n_min,
++    direction = direction)
++  j10 <- cl0$j; dir10 <- cl0$direction; q10 <- cl0$threshold
++  j20 <- rep(NA_integer_, length(j10)); dir20 <- rep(NA_character_, length(j10))
++  q20 <- rep(NA_real_, length(j10)); n0 <- cl0$n_subgroup; tau0 <- cl0$mean_tau
++  if (max_depth == 2L) {
++    cl20 <- .dina_collect_candidates_depth2(X = X, tau_hat = tau_hat,
++      covariates = covariates, m_diff = -Inf, n_min = n_min,
++      direction = direction, grid_probs = grid_probs)
++    j10 <- c(j10, cl20$j1); dir10 <- c(dir10, cl20$dir1); q10 <- c(q10, cl20$q1)
++    j20 <- c(j20, cl20$j2); dir20 <- c(dir20, cl20$dir2); q20 <- c(q20, cl20$q2)
++    n0 <- c(n0, cl20$n_subgroup); tau0 <- c(tau0, cl20$mean_tau)
++  }
++  candidate_ledger <- data.frame(v1 = covariates[j10], d1 = dir10, c1 = q10,
++    v2 = covariates[j20], d2 = dir20, c2 = q20, tau_hat = tau0,
++    size = n0, stringsAsFactors = FALSE)
++
+   if (n_qualifying == 0L) {
+     out <- list(
+       found                   = FALSE,
+@@ -505,6 +526,7 @@
+       n_total                 = n,
+       n_candidates_searched   = n_searched,
+       n_candidates_qualifying = n_qualifying,
++      candidate_ledger        = candidate_ledger,
+       call                    = call_rec
+     )
+     class(out) <- "dina_subgroup"
+@@ -636,6 +658,7 @@
+       v2 = covariates[cand_j2], d2 = cand_dir2, c2 = cand_q2,
+       tau_hat = cand_tau,   # native DINA ranking statistic (subgroup-mean tau-hat)
+       stringsAsFactors = FALSE),
++    candidate_ledger        = candidate_ledger,
+     call                    = call_rec
+   )
+   class(out) <- "dina_subgroup"
+--- baseline/forestsearch_helpers.R
++++ codex_unauthorized/forestsearch_helpers.R
+@@ -1653,7 +1653,10 @@
+     # was the DINA/GRF-only divergence that forced per-identifier consumer guards.
+     return(list(found = FALSE, sg.harm = NULL, grp.consistency = NULL,
+                 dina_res = dina_res, df.est = NULL,
+-                df.predict = NULL, df.test = NULL))
++                df.predict = NULL, df.test = NULL,
++                candidates = sg$candidate_ledger,
++                candidate_ledger = sg$candidate_ledger,
++                select_statistic = da$select$select_statistic))
+   }
+ 
+   # Cut label(s): direction "left" => {x <= q}, "right" => {x >= q}.  For a
+@@ -1686,7 +1689,8 @@
+   list(found = TRUE, sg.harm = sg.harm, grp.consistency = grp.consistency,
+        dina_res = dina_res, df.est = df.est,
+        df.predict = df.predict_out, df.test = df.test_out,
+-       candidates = sg$candidates,    # qualifying family for MR
++       candidates = sg$candidates,    # observed score-qualified family
++       candidate_ledger = sg$candidate_ledger, # full size-eligible family
+        select_statistic = da$select$select_statistic)
+ }
+ 
+@@ -1794,6 +1798,20 @@
+   grf_res$admitted_n <- sum(cand_hr$effect >= dmin_eff, na.rm = TRUE)
+ 
+   grf_res$sg_def <- .grf_sg_def_from_candidate(win)
++  # Keep the descriptive GRF result aligned with the subgroup actually
++  # returned after effect-based re-ranking.  The native frontier winner may
++  # have a different size/effect; leaving these fields untouched made saved
++  # S4 records report a stale Nsg even though sg_def and forestsearch's
++  # membership already referred to the reselected Cox-effect winner.
++  grf_res$sg.harm.id <- if (!is.null(grf_res$sg_def$labels))
++    gsub("^\\{|\\}$", "", grf_res$sg_def$labels) else
++      grf_res$sg_def$definition
++  depth_eff <- if (is.na(win$v2[1L])) 1L else 2L
++  if (is.null(grf_res$grf.gsub)) grf_res$grf.gsub <- list()
++  grf_res$grf.gsub$depth <- depth_eff
++  grf_res$grf.gsub$effect <- unname(win$effect[1L])
++  grf_res$grf.gsub$Nsg <- as.integer(win$size[1L])
++  grf_res$selected_depth <- depth_eff
+   grf_res$select_statistic <- "effect"
+   grf_res
+ }
+--- baseline/forestsearch_main.R
++++ codex_unauthorized/forestsearch_main.R
+@@ -2897,6 +2897,7 @@
+       sg.harm               = dsel$sg.harm,
+       grf_cuts              = NULL,
+       dina_res              = dsel$dina_res,
++      dina_candidate_ledger = dsel$candidate_ledger,
+       dina_cuts             = NULL,
+       prop_maxk             = NA_real_,
+       max_sg_est            = NA_real_,
+--- baseline/grf_main.R
++++ codex_unauthorized/grf_main.R
+@@ -302,6 +302,15 @@
+                                 definition = NA_character_,
+                                 is_disjunction = FALSE)
+       nullres$selection <- "frontier"
++      # Retain the actual orthogonal scores used by the survival learner's
++      # candidate ranking, even when the observed gate returns no subgroup.
++      # This permits multiplier re-entry without inventing scores from the
++      # candidate coefficient covariance matrix.
++      nullres$dr_scores <- dr.scores
++      nullres$score_subject_id <- seq_len(nrow(data))
++      nullres$score_horizon <- tau.rmst
++      nullres$score_orientation <- "Gamma0 - Gamma1 (control RMST minus treated RMST; harm scale)"
++      nullres$candidates <- .mr_candidates
+       return(nullres)
+     }
+     sg_def     <- .grf_sg_def_from_candidate(sel)
+@@ -331,7 +340,11 @@
+       selected_depth = if (is.na(sel$v2)) 1L else 2L,
+       selection      = "frontier",
+       frontier       = .grf_mark_frontier(cand),
+-      candidates     = .mr_candidates
++      candidates     = .mr_candidates,
++      dr_scores      = dr.scores,
++      score_subject_id = seq_len(nrow(data)),
++      score_horizon  = tau.rmst,
++      score_orientation = "Gamma0 - Gamma1 (control RMST minus treated RMST; harm scale)"
+     )
+     return(result)
+   }

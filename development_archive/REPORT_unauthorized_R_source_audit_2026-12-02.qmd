@@ -1,0 +1,82 @@
+---
+title: "Preservation and Static Audit of Five R Sources"
+subtitle: "Master baseline versus supplied unauthorized copies"
+date: "2026-12-02"
+format:
+  pdf:
+    documentclass: article
+    papersize: letter
+    geometry: margin=0.8in
+    colorlinks: true
+    toc: false
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+diffs <- read.csv("audit/file_differences.csv", check.names = FALSE)
+hashes <- read.csv("audit/file_integrity.csv", check.names = FALSE)
+diff_display <- data.frame(
+  File = c("dina.R", "dina_subgroup.R", "forestsearch_helpers.R",
+           "forestsearch_main.R", "grf_main.R"),
+  `Added lines` = diffs$baseline_lines_added,
+  `Removed lines` = diffs$baseline_lines_removed,
+  check.names = FALSE)
+hash_display <- data.frame(
+  File = basename(hashes$file),
+  `Master SHA256 (prefix)` = substr(hashes$baseline_sha256, 1, 12),
+  `Supplied SHA256 (prefix)` = substr(hashes$unauthorized_sha256, 1, 12),
+  `Exact source copy` = hashes$source_copy_match,
+  check.names = FALSE)
+```
+
+## Scope and preservation
+
+This audit preserves the five supplied files without executing or integrating them. The authorized repository is `/home/larryleon/Documents/GitHub/forestsearch`. Before editing, `master` was clean and exactly matched `origin/master` at `ee6d47854a86a604992689471a72f95cff67e1b5`. Work is on `experimental/mr-development`, created from that commit before files were written. The baseline copies are the five matching files from that master commit. The unauthorized copies are byte-for-byte copies of the files in `~/Downloads/R_Codex-FUCKUP/`.
+
+The copies are stored in `rcode_baseline/` and `rcode_codex_unauthorized/`; the complete patch is in `audit/unauthorized_vs_baseline.patch`. Active `R/` sources, including the established CRAN MR implementation, were not modified. No other repository was accessed. No tests, package installation, merge, or push was performed.
+
+```{r}
+knitr::kable(diff_display, caption = "Text differences by supplied file")
+knitr::kable(hash_display, caption = "Source-copy integrity (full hashes in file_integrity.csv)")
+```
+
+The complete SHA-256 manifest is `MANIFEST.sha256`; it covers every archived source, the full diff, audit data, and this report except the manifest itself. `audit/file_integrity.csv` contains the full hashes for the master source, supplied source, and archived copy. Every supplied source hash matches its archived copy.
+
+## Difference inventory
+
+The unified diff contains 95 added and 5 removed lines across the five files. The removals are replaced lines where new return fields were added; no wholesale replacement occurred. The file-level details follow.
+
+### DINA estimator: `dina.R`
+
+In `dina()` the returned object gains `score_contributions`, `score_subject_id`, `fold_id`, and a contribution-type label (`dina.R:239–240, 247, 271–278, 307–318`). In cross-fitting, each held-out fold's contribution matrix is divided by the number of folds before rows are reassembled. The new IDs are row positions `1:n`, rather than a caller-supplied durable subject key.
+
+`.dina_step2_glm()` adds a response-residual score, `X_resW * (Y - mu)`, mapped by the inverse of `n_t * sigma1` (`dina.R:886–892`). `.dina_step2_cox()` adds `residuals(fit, type = "score") %*% fit$var` (`dina.R:941–960`), with `NA` matrix fallbacks when score extraction or matrix multiplication errors. Existing coefficient and sandwich-variance calculations are not changed in this diff. The new score representations and their alignment/normalization are claims in the code comments; this static audit does not establish their validity for either family or for cross-fitting.
+
+### DINA candidate family: `dina_subgroup.R`
+
+`dina_subgroup()` constructs a second candidate list by calling the depth-one and optional depth-two collectors with `m_diff = -Inf` and the same size gate. It returns this `candidate_ledger` on both the no-selection and selection paths (`dina_subgroup.R:480–502, 504–530, 658–661`). The existing observed selection still uses the native `m_diff`-qualified candidates. The ledger is intended to retain candidates that failed the DINA score gate for possible later re-evaluation; the active MR code does not consume it.
+
+### Forestsearch dispatch and result: `forestsearch_helpers.R`, `forestsearch_main.R`
+
+`.forestsearch_dina_select()` returns the ledger when DINA selects no subgroup, and returns both the observed score-qualified `candidates` and the full size-eligible `candidate_ledger` when it does (`forestsearch_helpers.R:1649–1694`). `forestsearch()` adds `dina_candidate_ledger` to its result (`forestsearch_main.R:2900`). These are result-payload changes; no multiplier or MR resampling is added here.
+
+The same helper file updates `.grf_reselect_on_effect()` metadata after its existing effect-based frontier re-ranking: `sg.harm.id`, depth, selected effect, subgroup size, and `selected_depth` are aligned to the winner returned by `.grf_frontier_select()` (`forestsearch_helpers.R:1800–1815`). This hunk updates the descriptive result fields for an already re-ranked candidate.
+
+### GRF survival: `grf_main.R`
+
+`grf.subg.harm.survival()` adds `dr_scores`, sequential subject row positions, RMST horizon, explicit harm orientation (`Gamma0 - Gamma1`, control RMST minus treated RMST), and candidate rows to both the no-winner and winner outputs (`grf_main.R:305–314, 343–347`). The diff retains the scores used by the GRF ranking; it does not alter how those scores or the winner are calculated.
+
+### Cox and GLM implications
+
+The DINA estimator additions attempt to retain GLM and Cox second-stage score-based subject contributions. The GRF addition retains Cox survival-forest DR scores on a stated RMST horizon and harm orientation. No Cox/GLM model was fitted and no score covariance or subject alignment was numerically checked in this preservation task. In particular, row-number IDs, NA fallbacks, Cox score extraction, and cross-fit scaling need dedicated validation before any future use.
+
+### MR functionality and integration boundary
+
+None of the five changed files is an MR inference implementation file. The diff does not change the MR point correction, IJ covariance, critical-value calculation, or confidence interval. A bounded search of active `R/fs_mr_inference.R`, `R/fs_mr_inference_methods.R`, and the five relevant active sources found no consumer of the newly added `candidate_ledger`, `dina_candidate_ledger`, `score_contributions`, or GRF score metadata. Accordingly, the copied fields are preservation/data-retention additions only: they do not demonstrate implemented multiplier re-entry, joint MR resampling, or MR support for Cox/GLM. No experimental integration was attempted.
+
+## Archive verification
+
+The five unauthorized archived copies were compared byte-for-byte with their supplied Downloads files using SHA-256. The five baseline copies were taken from the clean master tree before branch work. `master` remains at `ee6d47854a86a604992689471a72f95cff67e1b5`, and `origin/master` remains at the same commit. The report and manifest are part of the feature-branch archive commit only.
