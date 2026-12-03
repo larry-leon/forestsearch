@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 import numpy as np
-from scipy.integrate import cumulative_trapezoid, simpson
+from scipy.integrate import cumulative_trapezoid, quad, simpson
 from scipy.optimize import brentq
 
 
@@ -50,7 +50,10 @@ def population(delta, intervals):
             moment = simpson(event*a*c+.025*risk*b*d,x=t,axis=1)[:,None]+risk[:,-1:]*b[:,-1:]*d[:,-1:]
             cov[j,l] = (weight*moment).sum()/500
     sd = np.sqrt(cov[0,0]+cov[1,1]-2*cov[0,1])
-    assert max(abs(np.array(means)))<1e-6 and np.linalg.eigvalsh(cov).min()>0
+    # At the homogeneous tie, the two subgroup/complement partitions give
+    # the same overall influence, so the full 4-by-4 matrix is singular.
+    assert max(abs(np.array(means))) < 1e-6 and sd > 0
+    assert np.linalg.eigvalsh(cov).min() >= -1e-12
     return effects,targets,cov,sd,(targets[0]-targets[1])/sd
 
 
@@ -74,7 +77,18 @@ def main():
         effects,b,c,sd,achieved=population(delta,2048)
         assert abs(achieved-k)<2e-6
         if k==0:
-            assert np.allclose(b,.2) and np.isclose(c[0,1]/c[0,0],.2/.5)
+            assert np.allclose(b,.2)
+            def information(t):
+                risk0 = .5*np.exp(-(.04+.025)*t)
+                risk1 = .5*np.exp(.2-(.04*np.exp(.2)+.025)*t)
+                return .04*risk0*risk1/(risk0+risk1)
+            info = quad(information,0,8)[0]
+            membership = np.array([[0,1,0,1],[0,0,1,1],[1,0,1,0],[1,1,0,0]])
+            joint = (membership * [.4,.1,.3,.2]) @ membership.T
+            mass = np.diag(joint)
+            exact = joint / np.outer(mass,mass) / (500*info)
+            assert np.allclose(c,exact,atol=1e-12,rtol=0)
+            assert np.allclose(c @ [.3,-.5,.7,-.5],0,atol=1e-12)
         cfg['designs'][name]={'beta':effects.tolist()}
         truth.append([name,*b,b[0]-b[1]])
         targets.append([name,k,delta,*effects,*b,sd,achieved])

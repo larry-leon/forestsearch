@@ -1,0 +1,209 @@
+---
+format:
+  pdf:
+    pdf-engine: pdflatex
+    latex-auto-install: false
+    fontsize: 10pt
+    geometry: margin=0.72in
+    colorlinks: true
+    include-in-header:
+      text: |
+        \usepackage{booktabs}
+        \AtBeginDocument{\hypersetup{pdftitle={Cox inference after selecting between unequal-size subgroups}}}
+        \raggedbottom
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+library(data.table)
+home <- if(file.exists("design_validation.csv")) "." else "cox_mr_unequal_2026-12-03"
+studyfile <- function(f) file.path(home,f)
+gettab <- function(f) fread(studyfile(file.path("results",paste0(f,".csv"))))
+plan <- fread(studyfile("design_validation.csv")); gaps <- gettab("achieved_sampling_gaps")
+cv <- gettab("coverage"); es <- gettab("estimates"); pa <- gettab("paired")
+sl <- gettab("selection_and_sources"); inner <- gettab("inner_reselection")
+members <- gettab("membership"); attempts <- gettab("attempts"); compute <- gettab("runtime")
+ds <- plan$design; ks <- plan$k; ts <- c("selected","complement")
+methods <- c("Naive robust Wald","Simultaneous","MR-shifted simultaneous","Original normal MR-IJ","Blocked calibrated IJ","Ordinary robust-SE MR")
+abbr <- c("Naive","Simultaneous","Shifted sim.","Original IJ","Calibrated IJ","Ordinary MR")
+fmt <- function(x) ifelse(is.na(x),"—",sprintf("%.3g",x))
+pct <- function(x) sprintf("%.1f",100*x)
+tab <- function(x) cat(as.character(knitr::kable(x,format="latex",booktabs=TRUE,linesep="",
+  row.names=FALSE,align=c("l",rep("r",ncol(x)-1)))),"\n\n")
+table_rows <- function(rows,labels) {
+ x <- as.data.frame(do.call(rbind,rows),stringsAsFactors=FALSE)
+ names(x)<-labels
+ tab(x)
+}
+cvr <- function(d,t,m,e) cv[design==d & target==t & method==m & endpoint==e]
+est <- function(d,t,m,k) es[design==d & target==t & method==m & quantity==k,mean]
+paired <- function(d,t,what) pa[design==d & target==t & quantity==what]
+difftext <- function(x) sprintf("%+.1f (%.2f)",100*x$ordinary_minus_ij,100*x$paired_mcse)
+```
+
+\begin{center}
+{\Large\bfseries Cox inference after selecting between unequal-size subgroups}\par
+\smallskip
+{\normalsize Five contrast gaps and a forest-search replay check}\par
+{\small December 3, 2026}
+\end{center}
+
+## What changed with unequal subgroup sizes?
+
+The biomarker-positive subgroup had expected size 150, the age-at-most-65 subgroup 250, and their overlap 100 out of 500 subjects. Each trial selected the subgroup with the greater fitted log hazard ratio. The two reporting targets were the population treatment-only Cox coefficients of that subgroup and of its induced complement. All estimates, biases, endpoints, widths and signed distances below use the log-hazard-ratio scale. Positive values signify greater hazard on treatment.
+
+At the true tie, both calibrated methods covered the selected effect with their lower bound in 946 of 1,000 trials. Across the five gaps, selected lower-bound coverage ranged from 94.6% to 96.4%. The two-sided complement interval was weakest at the tie: 93.6% for calibrated IJ and 93.3% for calibrated ordinary robust-SE. The lower limit exceeded truth in 30 trials for each method. The upper limit fell below truth in 34 and 37 trials, respectively. The paired coverage difference at the tie was $-0.3$ percentage points (MCSE 0.30). Across all five gaps the two calibrations differed by at most 0.4 percentage points in two-sided complement coverage. These data do not establish uniform 95% coverage.
+
+### Principal one-sided bounds
+
+Each pair of percentages gives calibrated IJ and calibrated ordinary robust-SE coverage, in that order. The difference is ordinary minus IJ in percentage points, with its paired Monte Carlo SE (MCSE). A positive true contrast favors the smaller biomarker-positive subgroup.
+
+```{r,results='asis'}
+table_rows(lapply(seq_along(ds),function(i){
+ d<-ds[i]; v<-ks[i]
+ pairval <- function(t,e) paste(vapply(methods[5:6],function(m)pct(cvr(d,t,m,e)$rate),""),collapse=" / ")
+ c(v,pairval("selected","cover_lower"),difftext(paired(d,"selected","cover_lower")),
+     pairval("complement","cover_upper"),difftext(paired(d,"complement","cover_upper")))
+}),c("Gap","Selected lower (%)","Difference (SE)","Complement upper (%)","Difference (SE)"))
+```
+
+### Two-sided complement coverage and tail failures
+
+Coverage and error entries are counts among 1,000 trials. Lower-limit failure is $L_2>\beta$, upper-limit failure is $U_2<\beta$. The two tails add to noncoverage. A single coverage estimate of 95% has an MCSE of about 0.69 percentage points. Tail-specific MCSEs appear on the scenario pages.
+
+```{r,results='asis'}
+table_rows(lapply(seq_along(ds),function(i){
+ d<-ds[i]; row<-function(m) vapply(c("cover_two","lower_two_error","upper_two_error"),
+   function(k)cvr(d,"complement",m,k)$count,integer(1))
+ c(ks[i],row(methods[5]),row(methods[6]),difftext(paired(d,"complement","cover_two")))
+}),c("Gap","IJ cover","Low fail","Up fail","Ord. cover","Low fail","Up fail","Diff. pp (SE)"))
+```
+
+The preceding equal-size campaign observed 91.4% and 91.6% two-sided complement coverage for its separated design. At $k=-2$ and $+2$ in this study, both methods gave 94.1%–94.7%. The earlier 91% result did not recur here, although the tie still shows a shortfall. Different stratum effects and target distributions preclude attributing every between-study change to subgroup size alone.
+
+\newpage
+
+## Scenario design and clinical inference
+
+Baseline strata $(00,10,01,11)$ had probabilities $(.40,.10,.30,.20)$. Membership was sampled independently for each subject. Treatment was randomized with probability .5. Event hazard was $.04\exp(A\gamma_s)$ in stratum $s$, censoring hazard was .025, and administrative follow-up ended at 8. The common effect profile was $.2+(0,\delta,-\delta,0)$. Only the two exclusive strata move, in opposite directions. This keeps the shared and outside strata fixed as the sign of the contrast changes.
+
+```{r,results='asis'}
+tab(data.frame(Gap=ks,Delta=fmt(plan$delta),"00"=fmt(plan$s00),"10"=fmt(plan$s10),
+  "01"=fmt(plan$s01),"11"=fmt(plan$s11),"Sub 1"=fmt(plan$beta_g1),"Sub 2"=fmt(plan$beta_g2),
+  "Comp 1"=fmt(plan$beta_g1_complement),"Comp 2"=fmt(plan$beta_g2_complement),check.names=FALSE))
+```
+
+For membership $I_g$, let $Y(t)$ and $N(t)$ be the at-risk and event processes and $e_g(t;b)=E[I_gYA\exp(bA)]/E[I_gY\exp(bA)]$. The working target solves $E\int I_g(A-e_g)\,dN=0$. Write $d\Lambda_g=E[I_g\,dN]/E[I_gY\exp(b_g A)]$, $J_g=E\int I_g e_g(1-e_g)\,dN$. The population influence contribution used **only to design the scenarios** is
+$$u_g=J_g^{-1}I_g\int(A-e_g)\{dN-Y\exp(b_gA)\,d\Lambda_g\}.$$
+Joint integration over stratum, arm, event, censoring and administrative survival gives $V_{gj}=E(u_gu_j)/500$. We chose $\delta$ by solving $(b_1-b_2)/\sqrt{V_{11}+V_{22}-2V_{12}}=k$. The denominator is a first-order sampling-scale sandwich. Numerical root precision does not imply an exact finite-sample SD. At the homogeneous tie, an independent risk-set information integral reproduced all 16 covariance entries within $1.1\times10^{-14}$. The two partitions of the same population imply a singular four-coordinate covariance at the tie. The contrast has positive variance and the design calculation does not invert this matrix.
+
+```{r,results='asis'}
+x<-gaps[match(ds,design)]
+tab(data.frame("Planned k"=ks,"True gap"=ifelse(x$k==0,"0",fmt(x$true_gap)),"Design SE"=fmt(x$planning_sd),
+ "Trial SD"=fmt(x$sample_sd),"MCSE of SD"=fmt(x$sample_sd_mcse),
+ "RMS fitted SE"=fmt(x$root_mean_fitted_var),"Gap / trial SD"=ifelse(x$k==0,"0",fmt(x$empirical_standardized_gap)),check.names=FALSE))
+```
+
+All clinical analyses used treatment-only Cox fits, Efron ties and time correction enabled. For every trial the fitted subject-aligned matrix $\Psi$ gave the joint covariance $\Psi^\mathsf T\Psi$ and ordinary scales $s_j=(\sum_i\psi_{ij}^2)^{1/2}$. The practical analysis received only observed columns, memberships, a model specification and Gaussian multipliers. The population covariance and coefficients entered only design and post-inference scoring.
+
+Naive limits use the unadjusted estimate, the ordinary robust scale and normal critical values. Simultaneous limits standardize the joint fitted Gaussian perturbations and use their coordinate maxima. Original IJ limits use the adjusted point, the original IJ scale and normal critical values. Calibrated IJ and ordinary MR replace normal critical values by conditional quantiles of the reselected adjusted error on their respective scales.
+
+The 1,000 outer columns come from a separate dataset substream. The native observed fit uses the trial-specific seed under L’Ecuyer-CMRG. The common 5,000-draw inner bank uses the same integer seed under Mersenne–Twister. All six procedures use the same trial and the inputs appropriate to their respective limits.
+
+The MR point subtracts the mean reselected and fixed-winner perturbations over the same usable draws. Each complement follows the winner. Blocked IJ uses the original two-term residual, finite-bank subtraction and variance-source ordering. Within each of 1,000 first-level states, 5,000 common inner draws recompute the point and IJ. The root subtracts the immediate-parent coefficient for the child-selected coordinate. Both calibrations share its numerator. The empirical inverse CDF uses R type 1. The simultaneous critical values use all four fitted coordinates, and moving the center to MR translates each simultaneous endpoint by exactly the MR adjustment.
+
+\newpage
+
+## Selection, reselection and bias
+
+$g_1$ is the smaller subgroup. The first three probability columns show its selection in the data, at the first level and at the inner level. The last two give changes of winner relative to the immediate parent. Entries are percentages with MCSEs in percentage points based on independent trials. Each complementary identity is induced by the same selection.
+
+```{r,results='asis'}
+x<-sl[target=="selected"][match(ds,design)]; y<-inner[match(ds,design)]
+sepair<-function(a,b)sprintf("%.1f (%.2f)",100*a,100*b)
+tab(data.frame(Gap=ks,Observed=sepair(x$p_g1,x$mcse_g1),First=sepair(x$p_first_g1,x$mcse_first_g1),
+ Inner=sepair(y$p_g1,y$mcse_g1),"First switch"=sepair(x$p_reselected,x$mcse_reselected),
+ "Inner switch"=sepair(y$p_switch,y$mcse_switch),check.names=FALSE))
+```
+
+Mean coefficients and biases below are averaged over the winner within each design. Parentheses on biases give trial-based MCSEs. At the tie the adjustment reduced selected-effect bias from 0.124 to 0.0423 and complement bias from $-0.0645$ to $-0.0199$. At the two outer gaps it reversed the sign of both biases. The electronic record gives an MCSE for every continuous summary.
+
+```{r,results='asis'}
+table_rows(unlist(lapply(seq_along(ds),function(i)lapply(ts,function(t) {
+ d<-ds[i]; one<-function(k) es[design==d & target==t & method==methods[1] & quantity==k]
+ bias<-function(k) {r<-one(k);sprintf("%s (%s)",fmt(r$mean),fmt(r$mcse))}
+ c(ks[i],t,fmt(one("beta_hat")$mean),fmt(one("beta_mr")$mean),bias("bias_unadjusted"),bias("bias_mr"))
+})),recursive=FALSE),c("Gap","Target","Unadjusted","MR","Unadjusted bias (SE)","MR bias (SE)"))
+```
+
+### How to read the five scenario pages
+
+Each coverage entry gives a count and its binomial MCSE in percentage points. The denominator is the number with an available endpoint, shown for each row. L1 and U1 are the distinct one-sided bounds. L2, U2 and width describe the two-sided interval. Signed distances are computed from each trial's own center and bounds before averaging. For both centers and all six methods the complete distances, endpoints and their MCSEs are in `results/estimates.csv`; paired differences in coverage, tails, endpoints and widths are in `results/paired.csv`. The two simultaneous procedures share the fitted scales and critical values. Their endpoint shift equals the change of center.
+
+```{r,results='asis'}
+for(i in seq_along(ds)) {
+ d<-ds[i]; cat("\n\\newpage\n\n## Standardized population gap ",ks[i],"\n\n",sep="")
+ for(t in ts) {
+   cat("### ",tools::toTitleCase(t)," coverage and two-sided tail errors\n\n",sep="")
+   table_rows(lapply(seq_along(methods),function(j) {
+     z<-lapply(c("cover_lower","cover_upper","cover_two","lower_two_error","upper_two_error"),
+           function(e)cvr(d,t,methods[j],e))
+     ns<-unique(vapply(z,function(x)x$available,integer(1))); stopifnot(length(ns)==1L)
+     c(abbr[j],ns,vapply(z,function(x)sprintf("%d (%.2f)",x$count,100*x$mcse),""))
+   }),c("Method","N","Lower","Upper","Two-sided","Low fail","Up fail"))
+ }
+ cat("### Mean limits and two-sided width\n\n")
+ table_rows(unlist(lapply(ts,function(t)lapply(seq_along(methods),function(j)
+   c(t,abbr[j],vapply(c("lower_95","upper_95","lower_95_two_sided","upper_95_two_sided","width"),
+       function(k)fmt(est(d,t,methods[j],k)),"")))),recursive=FALSE),c("Target","Method","L1","U1","L2","U2","Width"))
+ cat("### Paired calibrated endpoint differences\n\n\\begingroup\\small\n")
+ table_rows(lapply(ts,function(t)c(t,vapply(c("lower_95","upper_95","lower_95_two_sided","upper_95_two_sided","width"),function(k){
+    v<-paired(d,t,k);sprintf("%s (%s)",fmt(v$ordinary_minus_ij),fmt(v$paired_mcse))},""))),
+    c("Target","L1 (SE)","U1 (SE)","L2 (SE)","U2 (SE)","Width (SE)"))
+ cat("\\endgroup\n\n")
+}
+```
+
+\newpage
+
+## Forest-search integration and historical inputs
+
+The new experimental entry point `mr_exp_forest_analyze()` assembles the prespecified baseline grid with the package's cut and conjunction helpers, fits subject-aligned subgroup and complement columns, and supplies the same selection rule to the observed state and both perturbed levels. The closed-form `maxeffCons` path applies the strict first-stage effect floor and rounded consistency probability at each state. Among qualifiers it maximizes the treatment effect, with fewest cuts first for exact ties. At an exactly equal effect floor the native identifier excludes the candidate; the original package MR reconstruction uses an inclusive comparison. The experimental identifier follows the public search at that boundary.
+
+On one reserved dataset the public Cox and logistic searches each selected the same 49-subject intersection as the adapter from eight eligible candidates. Scalar replay independently checked every first-level winner, inner transition count, target-specific usable set and finite IJ root. The two-candidate unscreened reduction agreed on all six procedures for both targets. Separate fixtures exercised no returns, re-entry, a missing complement, sparse banks, the rounded gate, and the package's resolved quantile cuts. This verifies the conditional multiplier computations on these examples. The five-scenario operating characteristics concern unscreened Cox inference.
+
+The supported screened path uses an exhaustive fixed baseline family, the fitted Gaussian consistency screen, and no positive arm-event cutoff or auxiliary survival-median cutoff. It conditions on the observed baseline grid, fixes robust scales during perturbation and records unavailable coordinates. The adapter rejects ambiguous screened families where two expressions have the same number of conditions and subjects, so it cannot silently freeze the outcome-dependent near-duplicate decision. Split/refit fallback, truncated pools, competing outcome-dependent gates, other ranking objectives and learned families require further integration. Details, source locations, test scope and the required S4 provenance are in `IDENTIFIER_STATUS.md`.
+
+The local November 12 release report pins the original forest-search S4 batch and combine generators to Git blobs `d9446e92` and `52de6afa`. Both are present. Two historical GBSG series contain 500 rows per identifier, but neither local forest-search summary has the manuscript reference MD5 prefix `3eac501b`. Across the two series the true subgroup size agrees in only 18 of 500 trials (1 of the first 30). The release report documents a successful historical 0.5.0 rerun. The remaining provenance requirements are the identified reference payload, a subject-level pairing check, and the manuscript mapping and version-specific gates for GRF and DINA. The latter two require aligned contributions for discovery scores and both clinical coefficients. The S4 evaluation and learned-identifier validation remain open.
+
+## Run, availability and reproducibility
+
+```{r,results='asis'}
+a<-attempts[match(ds,design)]; mem<-members[match(ds,design)]
+tab(data.frame(Gap=ks,Attempts=a$attempted,Analyzed=a$successful,Failed=a$failed,
+ Warnings=a$warnings,"Mean n1"=fmt(mem$n1),"Mean n2"=fmt(mem$n2),"Overlap"=fmt(mem$overlap),
+ "Mean events"=fmt(mem$events),check.names=FALSE))
+```
+
+`r compute$workers` workers used one BLAS/OpenMP thread each. Production took `r fmt(compute$wall/60)` minutes, averaged `r fmt(compute$mean_busy_cpus)` busy CPUs, and reached `r fmt(compute$sampled_peak_pss_GiB)` GiB sampled process-tree proportional memory. Per-trial elapsed time averaged `r fmt(compute$dataset_mean)` seconds (median `r fmt(compute$dataset_median)`, maximum `r fmt(compute$dataset_max)`). The controller recorded `r compute$worker_errors` worker errors. Source frequencies and usable denominators for each target are recorded in `selection_and_sources.csv` and `inner_reselection.csv`. All 5,000 trials were attempted; 5,000 completed and 0 recorded warnings. Across both targets, observed raw-IJ and Wald fallback counts were 0 and 0. Among first-level target scales, 0 used raw IJ, 0 used Wald and 0 were unavailable. Across 25,000,000,000 second-level selections, 0 returned no winner. Selected and complement usable counts were 25,000,000,000 and 25,000,000,000.
+
+The campaign used dataset streams 3601–8600, with streams 8601–8605 reserved for preproduction checks. The package source-integrity record, frozen configuration, numerical design check and regeneration commands accompany the report.
+
+```{r,results='asis'}
+for(t in ts) {
+ cat("\n\\newpage\n\n## Signed endpoint distances for the ",if(t=="selected") "selected subgroup" else "induced complement","\n\n",sep="")
+ cat("Distances are calculated within trial, then averaged. L columns give center minus lower limit, and U columns give upper limit minus center. Raw and MR denote the unadjusted and adjusted centers. Columns 1 and 2 refer to one-sided and two-sided procedures. Full-precision MCSEs accompany each cell in the electronic estimates table.\n\n")
+ for(i in seq_along(ds)) {
+  cat("**Population gap ",ks[i],"**\n\n",sep="")
+  keys <- c("lower_distance_beta_hat","upper_distance_beta_hat","lower_distance_beta_mr","upper_distance_beta_mr")
+  cat("\\begingroup\\footnotesize\n")
+  table_rows(lapply(seq_along(methods),function(j)
+    c(abbr[j],vapply(c(keys,paste0(keys,"_two_sided")),function(k)fmt(est(ds[i],t,methods[j],k)),""))),
+    c("Method","L1 raw","U1 raw","L1 MR","U1 MR","L2 raw","U2 raw","L2 MR","U2 MR"))
+  cat("\\endgroup\n\n")
+ }
+}
+```
