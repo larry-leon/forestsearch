@@ -1,0 +1,124 @@
+---
+title: "Accelerated finite-bank MR calibration in fitted Cox regression"
+subtitle: "Numerical equivalence, ordinary robust-SE studentization and timing"
+date: 2026-12-03
+format:
+  pdf:
+    documentclass: article
+    geometry: margin=0.7in
+    fontsize: 10pt
+    latex-auto-install: false
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+folder <- if(file.exists("results/performance.csv")) "." else "mr_accelerated_calibration_2026-12-03"
+get <- function(name) read.csv(file.path(folder,"results",paste0(name,".csv")),check.names=FALSE)
+tim <- get("performance"); s <- get("scenario_summary"); d <- get("trial_diagnostics")
+err <- get("conformance"); v <- get("per_trial_intervals")
+design <- c("tie","close","separated")
+methods <- c("Naive robust Wald","Simultaneous","MR-shifted simultaneous","Original normal MR-IJ",
+ "Original calibrated IJ","Blocked calibrated IJ","Ordinary robust-SE MR")
+labels <- c("Wald","Simultaneous","MR-shifted sim.","Normal MR--IJ","Cal. IJ (orig.)","Cal. IJ (block)","Cal. MR (ord.)")
+s <- s[order(match(s$design,design),match(s$method,methods)),]
+fmt <- function(x) formatC(x,digits=3,format="fg",flag="#")
+tab <- function(x) knitr::kable(x,format="pipe",row.names=FALSE)
+p <- tim[match(c("original","blocked","ordinary"),tim$mode),]
+row.names(p) <- NULL
+speed <- p$calibration[1]/p$calibration[2]
+rf <- read.csv(file.path(folder,"validation","robust_fit_checks.csv"))
+```
+
+## Computational result
+
+The blocked calculation reproduced the original finite-bank IJ limits across all 90 fitted Cox datasets. The largest absolute endpoint difference was `r sprintf("%.2g",max(err$limit))`. Mean calibration time per dataset fell from `r fmt(p$calibration[1])` to `r fmt(p$calibration[2])` seconds, a **`r fmt(speed)`-fold speedup**. The ordinary robust-SE path completed all 90 datasets in `r fmt(p$wall[3])` seconds. Each trial supplied one selected subgroup and its induced complement. All treatment estimates, biases, limits, widths and signed distances below are on the log-hazard-ratio scale.
+
+Production timings. Three sequential maps evaluated exactly the same trial IDs 1–30 in each design and the same realized banks of 5,000 inner and 1,000 first-level subject multipliers. Each map used 90 processes, one BLAS/OpenMP thread per worker and the existing dataset controller. End-to-end wall time includes R startup, record writing and monitor polling. CPU utilization is summed dataset CPU time divided by map duration and 90. Peak aggregate proportional memory (PSS) is sampled across the R process tree. The host had 64 physical cores, affinity to 128 logical CPUs, and approximately 251.5 GiB of memory.
+
+```{r}
+pass <- c("Original IJ","Blocked IJ + ordinary","Ordinary alone")
+tab(data.frame(Pass=pass,Wall=fmt(p$wall),Map=fmt(p$map_seconds),Mean=fmt(p$mean_elapsed),Median=fmt(p$median_elapsed),Max=fmt(p$max_elapsed),`CPU %`=fmt(100*p$worker_utilization),`Peak PSS (GiB)`=fmt(p$peak_pss_gib),check.names=FALSE))
+```
+
+Mean, median and maximum refer to per-dataset analysis time in seconds. The three measured jobs took `r fmt(sum(p$wall))` seconds in total. The original high-precision pilot took 272.7 seconds. All three maps used the original per-dataset and multiplier streams. An initial joint and ordinary timing pass on these same 90 IDs checked the prototype. The table uses the final reusable ordinary-SE functions. The contemporaneous original-to-joint wall-time ratio was `r fmt(p$wall[1]/p$wall[2])`. Maximum process-tree sampling gaps were `r paste(fmt(p$max_sample_gap),collapse=", ")` seconds in table order.
+
+```{r}
+tab(data.frame(Pass=pass,Preparation=fmt(p$prep),`Cox fits`=fmt(p$fit),`Observed MR`=fmt(p$observed),Calibration=fmt(p$calibration),`Ord. roots + quantiles`=c("—",fmt(p$ordinary_increment[-1])),`Final limits`=fmt(p$endpoints),check.names=FALSE))
+```
+
+Stage entries are mean seconds per dataset. Observed MR includes the package's internal fits and IJ in the first two rows. The ordinary-only path evaluates the same observed MR numerator directly. The joint path computes the numerator once per state. Forming ordinary roots and quantiles from that work added `r fmt(p$ordinary_increment[2])` seconds on average, before endpoint assembly. Standalone ordinary calibration, including its own numerator and quantiles, took `r fmt(p$calibration[3]+p$ordinary_increment[3])` seconds on average. The cost of constructing the final limits for each pass is shown separately. Raw timing records give the underlying timer resolution.
+
+\newpage
+
+## Procedure and conformance
+
+The analysis used the original fixed overlapping subgroups, maximal estimated log hazard ratio, no screening, and treatment-only Cox fits with Efron ties and time correction. Fitted, subject-aligned influences and shared Gaussian multipliers supply the joint subgroup and complement perturbations. Both MR terms average on the applicable usable draws. The complement follows the winning subgroup at every level. For child winner $h$, the ordinary root is
+$$
+T^*_{R,\mathrm{ord}}=
+\frac{\widetilde\beta^*_{R(h)}-\widehat\beta_{R(h)}}{s_{\mathrm{ord}}(R(h))},
+\qquad s_{\mathrm{ord}}(g)=\sqrt{\sum_i\widehat\psi_i(g)^2}.
+$$
+The fitted robust scale stays fixed for each identity and serves as a studentizer. The ordinary and IJ procedures share the original MR point correction. For either root, let $q_p$ be its inverse empirical CDF (R type 1). At observed MR estimate $m$ and corresponding scale $s$, the lower and upper one-sided bounds are $m-sq_{.95}$ and $m-sq_{.05}$. The two-sided limits use $q_{.975}$ and $q_{.025}$, respectively. Both simultaneous methods retain the previous four-coordinate family, joint max-statistic convention and ordinary robust scales. Population working-model targets were joined only after inference to score each trial's actual winner.
+
+For each residual column with usable set $I$, $d=|I|$, the implementation centers the original two-term residual on $I$ and zeroes the other entries. A matrix product with the subject multipliers evaluates all covariance vectors in that block. Each column uses its own denominator $d$. The raw variance is the squared norm of that covariance vector. The package subtraction uses $n/d$ times the original residual's mean square on $I$. Blocks contain up to 32 states with two target columns each. The scalar and blocked paths use the same variance-source resolver.
+
+```{r}
+fields <- c("selection_bias","fixed_bias","mr","raw","corrected","used","ij_scale","studentized","quantile","limit")
+tab(data.frame(Quantity=c("Selection term","Fixed-winner term","Perturbed MR estimate","Raw IJ variance","Corrected IJ variance","Variance used","IJ SE","IJ root","IJ quantile","Confidence limit"),`Max. absolute difference`=vapply(fields,function(n) sprintf("%.3g",max(err[[n]])),""),check.names=FALSE))
+```
+
+The table compares 180,000 target-states, 720 empirical quantiles and 720 calibrated endpoints on identical inputs. The checks required matching winners, usable counts and variance-source labels. In this pilot every first-level draw and both reporting targets were usable. The maximum difference between the replayed reference endpoints and the prior high-precision CSV was `r sprintf("%.3g",max(err$old_pilot_limit))`. The maximum absolute change in previously reported robust scales was `r sprintf("%.3g",max(err$previous_ordinary_scale))`. The standalone and joint ordinary limits agreed to `r sprintf("%.3g",max(err$standalone_limits))`.
+
+The reconciliation fixture reproduced the supplied direct calculations for the subgroup and complement. A three-candidate fixture verified a changing admission set and differing usable counts against a scalar calculation. Separate masked columns exercised nonzero residual means, empty and singleton sets, raw-IJ fallback and ordinary fallback. Native robust Cox variances agreed with influence norms to `r sprintf("%.3g",max(rf$absolute_difference[rf$kind=="Cox"]))`. For logistic GLM the package's leverage-adjusted influences correspond to HC3, with maximum difference `r sprintf("%.3g",max(rf$absolute_difference[rf$kind=="GLM"]))`. Both checks cover the two candidates and their complements. Applying the kernel to a new identifier still requires its full reselection map and joint influences.
+
+\newpage
+
+## Selection, point estimates and the complement upper bound
+
+```{r}
+cells <- subset(s,method=="Original calibrated IJ")
+tab(data.frame(Design=cells$design,Target=cells$target,`Mean unadj.`=fmt(cells$mean_beta_hat),`Mean MR`=fmt(cells$mean_beta_mr),`Unadj. bias`=fmt(cells$mean_bias_unadjusted),`MR bias`=fmt(cells$mean_bias_mr),check.names=FALSE))
+```
+
+Bias is the trial's reported coefficient minus the population Cox target for its selected identity, averaged within the indicated cell. Counts in the next table apply to both targets because selection is shared. Reselection is a first-level change from the observed winner. Each design has 30,000 first-level states.
+
+```{r}
+sel <- subset(d,target=="selected")
+tab(do.call(rbind,lapply(design,function(k){x<-subset(sel,design==k);data.frame(Design=k,`g1 wins / 30`=sum(x$winner==1),`g2 wins / 30`=sum(x$winner==2),Reselections=sum(x$reselected),`Reselection %`=fmt(100*sum(x$reselected)/sum(x$draws)),check.names=FALSE)})))
+```
+
+All `r nrow(v)` interval records were available. Across the three maps, worker failures totaled zero. The original and blocked paths agreed on the variance source for every target-state. Of the 180 observed target evaluations, `r sum(d$obs_source!="ij")` used fallback. Across 180,000 perturbed evaluations, `r sum(d$raw)` used raw IJ and `r sum(d$wald)` used Wald. Target- and trial-specific counts are retained in the diagnostic file.
+
+Complement upper bound. Paired differences are ordinary-calibrated minus IJ-calibrated. A positive endpoint difference raises the upper limit. Coverage entries count trials out of 30.
+
+```{r}
+tab(do.call(rbind,lapply(design,function(k){
+ a<-subset(v,design==k & target=="complement" & method=="Ordinary robust-SE MR")
+ b<-subset(v,design==k & target=="complement" & method=="Blocked calibrated IJ")
+ b<-b[match(a$trial_id,b$trial_id),]; delta<-a$upper_95-b$upper_95; dc<-a$cover_upper-b$cover_upper
+ data.frame(Design=k,`Ord. covered`=sum(a$cover_upper),`IJ covered`=sum(b$cover_upper),
+ `Mean U diff.`=fmt(mean(delta)),`Paired SE`=fmt(sd(delta)/sqrt(30)),`Cov. diff. (pp)`=fmt(100*mean(dc)),`Paired SE (pp)`=fmt(100*sd(dc)/sqrt(30)),check.names=FALSE)
+})))
+```
+
+The two calibrations agreed on which complement upper bounds covered in every paired trial. The ordinary-calibrated mean upper limit was slightly higher in each design. Each trial changes scenario coverage by 3.33 percentage points. Tables on the following pages average over selected identity within each design. With 30 trials per design, differences of a few covered trials provide limited evidence about coverage. The timing and arithmetic comparisons are the primary results.
+
+```{r, results='asis'}
+for(tar in c("selected","complement")){
+ x<-subset(s,target==tar); method<-labels[match(x$method,methods)]
+ emit<-function(x)cat(as.character(tab(x)),sep="\n")
+ cat("\n\\newpage\n\n## ",if(tar=="selected") "Selected subgroup" else "Induced complement","\n\n",sep="")
+ cat("Coverage entries give the number covered out of 30 followed by the binomial Monte Carlo SE in percentage points. L and U are separate one-sided bounds. CI uses both two-sided limits.\n\n")
+ cc<-function(n) sprintf("%d (%.1f)",x[[paste0(n,"_n")]],100*x[[paste0(n,"_mcse")]])
+ emit(data.frame(Design=x$design,Method=method,L=cc("cover_lower"),U=cc("cover_upper"),CI=cc("cover_two"),
+   `Mean L`=fmt(x$mean_lower_95),`Mean U`=fmt(x$mean_upper_95),Width=fmt(x$mean_width),check.names=FALSE))
+ cat("\n\nSigned distances use the corresponding one-sided limit. The lower distance is the center minus L, and the upper distance is U minus the center. The last two columns give the mean two-sided limits. The results CSV also gives all four signed distances using the two-sided endpoints and the coverage of each two-sided tail.\n\n")
+ emit(data.frame(Design=x$design,Method=method,`Unadj. to L`=fmt(x$mean_lower_distance_beta_hat),
+ `U to unadj.`=fmt(x$mean_upper_distance_beta_hat),`MR to L`=fmt(x$mean_lower_distance_beta_mr),
+ `U to MR`=fmt(x$mean_upper_distance_beta_mr),`CI lower`=fmt(x$mean_lower_95_two_sided),`CI upper`=fmt(x$mean_upper_95_two_sided),check.names=FALSE))
+ cat("\n\n")
+}
+```
