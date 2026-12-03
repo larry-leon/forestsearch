@@ -1,17 +1,35 @@
-# Experimental MR development
+# Experimental multiplier resampling
 
-This directory holds non-installed, experimental MR code, its focused tests, source-integrity checks, and the bounded Cox MR calibration pilot dated 2026-12-03. None of the code here is part of the installed forestsearch namespace or the legacy `R/` source tree.
+The authoritative development branch is `forestsearch:experimental/mr-development`. The finite-bank and ordinary-scale numerical checkpoint is `3d631f6dfe0a4d4e7a69259f5f9516a840989f2e`. The coverage campaign records its actual implementation commit in `baseline.txt`. Source files here are non-installed and use the `mr_exp_` prefix.
 
-## Current experimental components
+## Analyze an observed trial
 
-- `mr_exp/`: seeded dataset mapping and experimental influence-based MR/IJ and first/second-layer calibration functions.
-- `tests/`: source-integrity guard and targeted experimental tests.
-- `cox_mr_calibration_2026-12-03/`: reproducible fixed-candidate Cox pilot, six-method paired comparison, compact results, and report. Raw per-trial checkpoint objects remain in the Downloads return folder and are not tracked.
+From the repository root, load the local package and the four experimental files. Supply subject-level data, two named fixed candidate index sets, and a native model specification. For a Cox trial with treatment A, time and event, a minimal call is
 
-Run the legacy-source guard from the repository root:
-
-```sh
-Rscript development_experimental/tests/test_source_integrity.R
+```r
+pkgload::load_all(".", quiet=TRUE)
+for (f in c("mr_exp_parallel", "mr_exp_mr_calibration", "mr_exp_blocked_calibration", "mr_exp_analyze"))
+  source(file.path("development_experimental/mr_exp", paste0(f, ".R")))
+spec <- list(outcome_type="survival", effect_measure="HR", treat.name="A",
+             outcome.name="time", event.name="event", adverse_outcome=TRUE)
+candidates <- list(g1=which(trial$x1==1), g2=which(trial$x2==1))
+analysis <- mr_exp_analyze(trial, candidates, spec, seed=20261203L)
+analysis$intervals
 ```
 
-The SHA-256 manifest records all files in `development_experimental/` except itself. The frozen 125-file `R/` baseline is recorded separately at `tests/legacy_R_SHA256_ee6d4785.txt`.
+`mode="joint"` returns naive robust Wald, simultaneous, MR-shifted simultaneous, original normal-critical two-term MR–IJ, blocked calibrated IJ and ordinary robust-SE calibrated MR. Each has separate lower, upper and two-sided limits for the winner and its complement. `mode="ordinary"` returns just ordinary-calibrated limits and skips IJ arithmetic. Optional explicit subject-by-draw banks permit paired analysis. The result retains fitted effects, the joint covariance, observed two-term corrections and scales, calibration quantiles, selection counts and variance sources. Each perturbed state uses its own reselected identity and immediate-parent coefficient. Ordinary studentization uses the influence norm of that coordinate.
+
+## Implementation map
+
+| File under mr_exp/ | Maintained role |
+|---|---|
+| mr_exp_analyze.R | `mr_exp_analyze()` coordinates joint or ordinary-only observed-data inference. |
+| mr_exp_mr_calibration.R | `mr_exp_mr_calibration_fit()` uses the package GLM/Cox influence pieces. `mr_exp_mr_calibration_observed()` calls the native two-term MR and IJ with its established fallback. `mr_exp_mr_calibration_simultaneous()` and `mr_exp_mr_calibration_interval_rows()` implement the four-coordinate simultaneous family and original endpoints. `mr_exp_mr_calibration_state_bank()` is the scalar conformance reference. |
+| mr_exp_blocked_calibration.R | `mr_exp_block_ij()` batches exact masked finite-bank covariances. `mr_exp_calibration_bank()` shares the MR numerator. `mr_exp_ordinary_quantiles()` and `mr_exp_ordinary_limits()` implement robust-SE calibration. |
+| mr_exp_parallel.R | `mr_exp_map_datasets()` and `mr_exp_make_rng_streams()` give deterministic, ordered Linux dataset workers. |
+
+The integrated clinical path supports two fixed overlapping candidates, unscreened maximum fitted effect, and induced complements. The blocked arithmetic accepts arbitrary candidate counts and column-specific masks. Targeted tests include a three-candidate selection gate, differing usable sets, Cox robust variance and logistic HC3. General screened clinical procedures and forest search, GRF and DINA require their own validated candidate construction, gate replay and aligned influences. See `mr_accelerated_calibration_2026-12-03/validate.R` and its saved results. Historical one-term and iterated investigations are inactive. The scalar two-term reference remains available for conformance.
+
+## Campaign and records
+
+Run or resume the fixed 3,000-dataset campaign with `bash development_experimental/cox_mr_coverage_2026-12-03/run.sh` from the repository root. Each trial is checkpointed atomically. The default is 90 dataset workers and one BLAS/OpenMP thread per worker. See the campaign README for scoring and rendering. Historical drivers and their saved numerical records remain in their dated directories. The frozen package-source baseline and verification script are in `tests/`. Run `Rscript development_experimental/tests/test_source_integrity.R` to check it.
