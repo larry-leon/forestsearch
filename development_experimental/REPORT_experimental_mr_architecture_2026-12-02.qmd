@@ -1,0 +1,116 @@
+---
+title: "Non-invasive experimental MR architecture"
+subtitle: "Interface and source-integrity audit"
+author: "Local development record"
+date: "2026-12-02"
+format:
+  pdf:
+    documentclass: article
+    pdf-engine: pdflatex
+    geometry: margin=0.8in
+    fontsize: 10pt
+    number-sections: true
+    toc: false
+    colorlinks: true
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+# Scope and repository state
+
+This is an architecture and safety audit, not an MR implementation. The authorized checkout is the `forestsearch` repository, on branch `experimental/mr-development`, starting commit `11da4190`. At inspection, the working tree was clean. `master` and `origin/master` both pointed to `ee6d4785`. The frozen integrity baseline is that master commit. No existing package code, manuscript, simulation, or other repository was changed.
+
+The experimental contracts are placed under `development_experimental/`, outside package `R/`. The `.R` files are nonfunctional stubs that stop immediately. No package installation, inference run, or simulation was performed.
+
+# Current architecture map
+
+| Layer | Existing implementation | Experimental boundary |
+|:--|:--|:--|
+| Search and candidate construction | `forestsearch()` in `R/forestsearch_main.R`; data/cut construction in `R/get_fsdata.R`; engine-specific candidate construction in the forest-search, GRF, and DINA paths | Keep the candidate family explicit and fixed for each observed-data resampling exercise. Distinguish the full family from any admission subset. |
+| Fit and subject contributions | `.fs_mr_pieces()` dispatches to `.consistency_cox_pieces()` or `.consistency_glm_pieces()`; `.fs_mr_assemble()` aligns each candidate's treatment `dfbeta` to rows of the input data (`R/fs_mr_inference.R`) | New adapters return candidate coefficients and contributions keyed by immutable subject ID; a missing or duplicate ID is an error, not an implicit row match. |
+| Selection | `.fs_mr_select()` applies admission and ranking within each draw; `.fs_mr_family_from_table()` reconstructs families; `.fs_mr_reselection_from_focus()` maps search focus to a resampling rule | Every outcome-dependent gate and ranking step must be reapplied using the same participant multipliers. Candidate-generation rules that are not represented by the retained joint influence vector require explicit additional score contributions. |
+| MR and IJ | `fs_mr_inference()` retains the two-term adjustment; `.fs_mr_ij_var()` computes empirical IJ variance; `.fs_mr_se_from_ij()` chooses corrected IJ, raw IJ, or Wald fallback | Preserve the point correction and IJ functional. Document the selected SE source; do not call the model-based selected-fit SE an IJ scale. |
+| Distributional calibration | Existing `ci_method` choices are `field`, `ij`, and `wald`; the `field` path is not an iterated-prepivot procedure | Keep the resampling that estimates MR/IJ separate from any additional layer that calibrates a studentized statistic. Specify conditional law and centering at each layer. |
+| Parallel execution | `forestsearch_bootstrap_dofuture()` and `dina_subgroup_bootstrap()` use existing future/foreach mechanisms | `mr_exp_map_datasets()` is proposed as a generic seeded mapper only; preserve and restore caller RNG and plan state and must not alter inferential inputs. |
+
+The main source locations are `R/fs_mr_inference.R:61-105` (model-piece dispatch and aligned candidate matrix), `:110-176` (multipliers and reselection), `:195-225` (IJ and fallback), and `:584-609` (public MR entry point and interval-method choices). Candidate adaptation appears in `R/fs_mr_inference_methods.R:42-105` and `:204-240`. Model influence implementations are in `R/consistency_resample.R:55-110` and `:239-315`. Full-bootstrap and DINA parallel entry points are `R/bootstrap_dofuture_main.R:211-219` and `R/dina_subgroup_bootstrap.R:273-296`.
+
+# Studentization and iteration contract
+
+For observed data $D$, let $H(D)$ be the selected subgroup, $\widehat\beta_{H(D)}$ its unadjusted fitted coefficient, $\widetilde\beta_{MR}(D)$ the existing two-term MR estimate, and $s_{IJ}(D)$ the original IJ scale. The root statistic for the selected-target error is
+
+$$
+T_{MR}(D;\beta_{H(D)}) = \frac{\widetilde\beta_{MR}(D)-\beta_{H(D)}}{s_{IJ}(D)}.
+$$
+
+A first multiplier level perturbs the fitted joint influence vector, reapplies the candidate map, and selects $H(D^*)$. It must keep distinct the first-level unadjusted reference coefficient $\widehat\beta^*_{H(D^*)}$, the first-level two-term estimate $\widetilde\beta_{MR}(D^*)$, and the original-data estimate. If selection changes, centering at the original selected identity without an explicit target mapping is not justified by notation alone.
+
+A nested reference law uses a second multiplier law to estimate the conditional distribution of a specified level-one studentized error. A genuine iterated/prepivoted construction additionally forms a conditional tail transform, such as
+
+$$
+U^*(t)=\Pr^*\{T^{**}_{MR}\le t\mid D^*\},
+\qquad
+P^*=U^*(T^*_{MR}),
+$$
+
+then calibrates the outer law of $P^*$ and inverts its quantile for a confidence bound. The definition of $T^{**}_{MR}$ must identify its target, selected identity, MR centering, IJ scaling, and whether the MR and IJ layers are recomputed in each second-level data set. The second-level reference target should correspond to the subgroup selected at that level. Merely adding a second multiplier bank to compute the first-level MR correction or IJ covariance estimates those quantities; it is not, by itself, prepivoting.
+
+The first-level unadjusted coefficient is the natural plug-in reference for the selected target under the original two-term construction. A first-level MR-centered statistic is possible only under a separately defined conditional estimand and a derivation showing that its centering estimates the right conditional error. Neither option establishes bootstrap validity near local ties. Selection is non-smooth at ties; pointwise validity away from ties, uniform validity over $O(n^{-1/2})$ gaps, and higher-order refinement are separate claims. Iteration cannot be presumed to repair inconsistency. Thus the proposed interfaces preserve these distinctions but prove no coverage theorem.
+
+The IJ scale is the empirical covariance-functional scale of the MR residual/influence representation. It is not the model-based SE of the selected coefficient. Under separated candidates, selection is locally stable, so the selected coefficient's ordinary model SE and the MR IJ scale may have different interpretations and need not coincide. The current fallback logic (corrected IJ, raw IJ, then Wald) must be reported as such; a future iterated method must not silently inherit it while claiming an IJ-calibrated statistic.
+
+# Proposed interface and call flow
+
+```text
+observed trial + fixed candidate family + explicit selection map
+                         |
+                mr_exp_prepare()
+                         |
+       +-----------------+------------------+
+       |                                    |
+mr_exp_glm_adapter()              mr_exp_cox_adapter()
+       |                                    |
+       +---- candidate estimates + aligned subject influence matrix ----+
+                                      |
+                     existing two-term MR and IJ contract
+                                      |
+                    nested reference / iterated prepivot
+                                      |
+                  endpoint, conditional law, calibration record
+
+replicate tasks --> mr_exp_map_datasets() --> generic worker (no modeling)
+```
+
+The stubs are `development_experimental/mr_exp/mr_exp_core.R`, `mr_exp_glm_adapter.R`, `mr_exp_cox_adapter.R`, and `mr_exp_parallel.R`. The function contracts, required outputs, and boundaries are documented in that directory's README. They intentionally return no numerical result.
+
+# Model scope and candidate screening
+
+The exact two-candidate Gaussian/OLS calculation is useful as a theoretical benchmark for the joint Gaussian perturbation and selection boundary. Its exact residual variance, coefficient/residual independence, and any chi-square or exact $t$/degrees-of-freedom identities rely on the stated Gaussian OLS design. They are not generic Cox/GLM facts.
+
+The reusable part for GLM and Cox is the joint influence representation: candidate-specific coefficients and subject-level influence contributions are aligned across overlapping subgroups, and the full covariance is retained, including overlap covariance. For Cox, the estimand, treatment-benefit direction, tie handling, risk-set contribution, censoring assumptions, and DFBETA normalization need model-specific verification. For GLM, the family/link/estimand and influence formula must agree. A candidate's estimated marginal covariance matrix alone is insufficient to invent cross-candidate influence contributions.
+
+If screening is outcome-dependent, the gate is part of the selection map. It must be reapplied in every layer from the same multiplier perturbation used for coefficients and complement quantities. If the gate depends on a learner score or a fitted nuisance component, its subject-level joint influence must be retained too. Freezing such a gate, or regenerating candidates from information absent in the multiplier representation, changes the target resampling procedure. No claim is made here that the current helper covers every GRF/DINA score gate.
+
+# Isolation checks and regression plan
+
+The committed integrity script, `development_experimental/tests/test_source_integrity.R`, checks all tracked `R/` source paths and SHA-256 hashes against `ee6d4785`. It explicitly permits only narrowly named future `mr_exp_` sources inside `R/experimental/` or at the package R root. It also parses top-level function definitions and confirms that experimental names use the `mr_exp_` prefix and do not collide with legacy functions or NAMESPACE exports. The manifest is `development_experimental/tests/legacy_R_SHA256_ee6d4785.txt`.
+
+A later implementation should add frozen deterministic GLM and Cox fixtures for the existing `fs_mr_inference(ci_method="ij")` behavior before changing any production code. Compare selected identity, candidate estimates and influence alignment, the two MR bias terms, IJ residuals and covariance, interval endpoints, complement outputs where applicable, and declared failure/fallback source. First verify exact serial output stability on fixed data and seeds; then test a new experimental method against explicit numerical tolerances. Regression tests should also prove that malformed/duplicated subject IDs, failed candidates, no winner, and screening changes are handled as specified. This proposal is not a test-suite run or an implementation change.
+
+# Verification results and limits
+
+The source integrity and function-name checks were executed against the fixed baseline; the exact PASS output is recorded in `development_experimental/tests/source_integrity_results.txt`. The starting worktree was clean, and the feature branch was based on the preserved master snapshot. No simulations, package install, manuscript edit, or source change under `R/` was made.
+
+This audit does not establish that the existing MR method is valid under local alternatives, that iterated prepivoting improves coverage, or that the proposed Cox/GLM adapters preserve the full candidate-generation and screening law. It does not implement either nested or iterated inference. The first implementation recommendation is a single observed-data preparation function that returns aligned candidate estimates, subject-level influences, and their empirical joint covariance, with a frozen GLM/Cox fixture and namespace/integrity checks. Only after that interface is validated should a separate, explicitly specified selection-reentry layer be implemented.
+
+# References
+
+- Beran, R. (1987). Prepivoting to reduce level error of confidence sets. *Biometrika*, 74(3), 457-468.
+- Davison, A. C., and Hinkley, D. V. (1997). *Bootstrap Methods and Their Application*. Cambridge University Press.
+- Efron, B., and Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman & Hall.
+- Hall, P. (1992). *The Bootstrap and Edgeworth Expansion*. Springer.
+- Hall, P., and Martin, M. A. (1988). On bootstrap resampling and iteration. *Biometrika*, 75(4), 661-671.
+- Mammen, E. (1992). *When Does Bootstrap Work? Asymptotic Results and Simulations*. Lecture Notes in Statistics 77. Springer.
+- Politis, D. N., Romano, J. P., and Wolf, M. (1999). *Subsampling*. Springer.
