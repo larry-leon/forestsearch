@@ -1,6 +1,6 @@
 # Experimental multiplier resampling
 
-The authoritative development branch is `forestsearch:experimental/mr-development`. The finite-bank and ordinary-scale numerical checkpoint is `3d631f6dfe0a4d4e7a69259f5f9516a840989f2e`. The coverage campaign records its actual implementation commit in `baseline.txt`. Source files here are non-installed and use the `mr_exp_` prefix.
+The authoritative development branch is `forestsearch:experimental/mr-development`. The finite-bank and ordinary-scale numerical checkpoint is `3d631f6dfe0a4d4e7a69259f5f9516a840989f2e`. The 3,000-dataset Cox campaign ran at implementation commit `bfa2d18715446aa188643fb21ec2cc298cb3682a`. Its [coverage report](cox_mr_coverage_2026-12-03/REPORT_Cox_MR_coverage_evaluation.pdf), [aggregate records](cox_mr_coverage_2026-12-03/results/) and [reproduction instructions](cox_mr_coverage_2026-12-03/README.md) are maintained here. Source files here are non-installed and use the `mr_exp_` prefix.
 
 ## Analyze an observed trial
 

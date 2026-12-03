@@ -1,0 +1,208 @@
+---
+title: "Cox coverage after subgroup selection"
+subtitle: "Paired evaluation of calibrated multiplier bounds"
+date: "2026-12-03"
+format:
+  pdf:
+    documentclass: article
+    pdf-engine: pdflatex
+    latex-auto-install: false
+    fontsize: 10pt
+    geometry: margin=0.78in
+    colorlinks: true
+    include-in-header:
+      text: |
+        \usepackage{booktabs}
+        \usepackage{array}
+        \raggedbottom
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+library(data.table)
+root <- if (file.exists("results/coverage.csv")) "results" else "cox_mr_coverage_2026-12-03/results"
+read <- function(x) fread(file.path(root,paste0(x,".csv")))
+cv <- read("coverage"); es <- read("estimates"); pr <- read("paired")
+sl <- read("selection_and_sources"); rt <- read("runtime"); att <- read("attempts")
+truth <- read("population_targets")
+designs <- c("tie","close","separated"); targets <- c("selected","complement")
+methods <- c("Naive robust Wald","Simultaneous","MR-shifted simultaneous","Original normal MR-IJ",
+             "Blocked calibrated IJ","Ordinary robust-SE MR")
+short <- c("Naive","Simultaneous","Shifted simultaneous","Normal MR–IJ","Calibrated IJ","Calibrated ordinary")
+titlecase <- function(x) tools::toTitleCase(x)
+fmt <- function(x) ifelse(is.na(x),"—",sprintf("%.3g",x))
+pct <- function(x) sprintf("%.1f",100*x)
+fnum <- function(x) format(x,big.mark=",",scientific=FALSE,trim=TRUE)
+tab <- function(df) cat(as.character(knitr::kable(as.data.frame(df),format="latex",booktabs=TRUE,
+    linesep="",row.names=FALSE,align=c("l",rep("r",ncol(df)-1)))),"\n\n")
+rowfun <- function(grid,f) do.call(rbind,lapply(seq_len(nrow(grid)),function(i) do.call(f,as.list(grid[i,,drop=FALSE]))))
+grid <- expand.grid(target=targets,design=designs,stringsAsFactors=FALSE)
+covrow <- function(d,t,m,k) cv[design==d & target==t & method==m & endpoint==k]
+pair <- function(d,t,k) pr[design==d & target==t & quantity==k]
+val <- function(d,t,m,k) es[design==d & target==t & method==m & quantity==k,mean]
+mainrows <- rowfun(grid,function(target,design){
+  t <- target; d <- design; lo <- t=="selected"
+  e <- if(lo) "cover_lower" else "cover_upper"; lim <- if(lo) "lower_95" else "upper_95"
+  v <- pair(d,t,e); w <- pair(d,t,lim)
+  data.frame(Scenario=titlecase(d),Bound=if(lo) "Selected lower" else "Complement upper",
+    IJ=pct(covrow(d,t,methods[5],e)$rate),Ordinary=pct(covrow(d,t,methods[6],e)$rate),
+    Delta=sprintf("%+.1f (%.2f)",100*v$ordinary_minus_ij,100*v$paired_mcse),
+    Endpoint=sprintf("%+.4f (%.4f)",w$ordinary_minus_ij,w$paired_mcse),check.names=FALSE)
+})
+```
+
+## Principal comparisons
+
+Each scenario contributed 1,000 independent trials of 500 subjects. Within a trial all six procedures used the same data and the same selected subgroup. The table compares the two calibrated procedures for the selected subgroup's lower bound and its complement's upper bound. Coverage is a percentage. Differences are ordinary robust-SE calibration minus IJ calibration. Parentheses give the Monte Carlo SE (MCSE) of the paired difference. Endpoints, widths, distances and biases throughout are on the log-hazard-ratio scale.
+
+```{r,results='asis'}
+tab(mainrows)
+```
+
+A positive endpoint difference raises the limit for ordinary calibration. This tightens a lower bound and loosens an upper bound. The paired coverage MCSE is the sample SD of the within-trial difference of coverage indicators divided by the square root of the number of pairs. For a single coverage rate near 95%, 1,000 trials give an MCSE of about 0.69 percentage points.
+
+For the selected lower bound, the two calibrations differed by one or two covered trials per scenario. Ordinary calibration gave a slightly lower mean lower limit and a slightly higher mean complement upper limit in each scenario. The largest principal coverage difference was five trials for the close-scenario complement upper bound (0.50 percentage points, paired MCSE 0.26). These paired counts provide little evidence of a consistent coverage advantage.
+
+The separated scenario exposed a different issue. Two-sided complement coverage was 914/1,000 for calibrated IJ and 916/1,000 for ordinary calibration, each with an MCSE of about 0.88 percentage points. Lower-limit failures accounted for 54 and 55 trials, respectively, and upper-limit failures for 32 and 29. A satisfactory one-sided upper bound therefore leaves a material two-sided coverage shortfall in this design.
+
+### What was estimated
+
+In every trial the larger fitted treatment coefficient determined the subgroup. The target was its population treatment-only Cox coefficient. The other target was the population coefficient in the complement of that same subgroup. Positive effects indicate greater hazard on treatment. Each row averages over the identities selected in its own scenario.
+
+The design used two fixed overlapping candidates and no screening. The results quantify coverage of the finite-bank procedures in these three designs. They leave open the behavior under learned subgroup definitions, outcome-dependent screening, other covariance structures, and other sample sizes.
+
+\newpage
+
+## Clinical data analysis and resampling
+
+The baseline strata $(X_1,X_2)=(0,0),(1,0),(0,1),(1,1)$ had probabilities $(.30,.20,.20,.30)$. Treatment was randomized with probability .5. The event hazard was $.04\exp(A\gamma_s)$ in stratum $s$. Independent exponential censoring had rate .025 and administrative follow-up ended at 8. The stratum coefficients were $(.20,.20,.20,.20)$, $(.15,.20,.18,.23)$ and $(-.10,.80,-.35,.40)$ for tie, close and separated, respectively. Candidate $g_j$ comprised subjects with $X_j=1$. The population treatment-only Cox projections below account for mixing strata.
+
+```{r,results='asis'}
+tab(data.frame(Scenario=titlecase(designs),setNames(lapply(truth[match(designs,design),-1],fmt),
+    c("Subgroup 1","Subgroup 2","Complement 1","Complement 2","Gap 1 minus 2")),check.names=FALSE))
+```
+
+Treatment-only Cox fits used Efron ties, time correction enabled and native robust influence contributions aligned by subject. The fitted four-coordinate covariance was $\widehat V=\Psi^\mathsf T\Psi$ and the ordinary SE for coordinate $j$ was $s_j=\sqrt{\sum_i\psi_{ij}^2}$. Each Gaussian subject multiplier was shared across both subgroup and complement coordinates, retaining overlap covariance. Inference took only observed columns, prespecified memberships, the model specification and random inputs. Population targets entered the separate scoring step after the trial results had been written.
+
+For each state the two-term MR estimate subtracts the mean perturbation of the reselected reporting coordinate and the mean perturbation of the state winner's fixed reporting coordinate. Both means use the target's usable draws. Each complement follows its associated subgroup throughout. The native observed IJ calculation and blocked calibration-state IJ use the two-term residual, centered empirical covariances and the established finite-bank subtraction. The variance-source sequence is corrected IJ, raw IJ, then robust Wald. Ordinary studentization uses the influence norm as a scale for the corrected error.
+
+For a calibration state with winner $h^*$ and reporting coordinate $j^*=h^*$ or its complement, the root was
+$$T^*=\{\widetilde\beta_{\rm MR}^*(j^*)-\widehat\beta_{\rm parent}(j^*)\}/s^*(j^*).$$
+The MR numerator was computed once and divided by either the calibration-state IJ scale or the corresponding fitted ordinary scale. With $q_p$ the empirical inverse-CDF quantile of 1,000 roots, the observed limits are $\widetilde\beta_{\rm MR}-s q_p$, using $.95,.05$ for separate one-sided bounds and $.975,.025$ for the two-sided limits. Each state used 5,000 inner draws. Both calibrated procedures shared the multiplier inputs.
+
+Naive robust Wald uses the observed winner's coefficient and ordinary SE. Normal MR–IJ uses the MR center and IJ scale with normal quantiles. Simultaneous inference calibrates the maximum, minimum and maximum absolute standardized perturbations over all four coordinates. Its shifted version changes only the center to the MR estimate. The endpoint translation was checked on every trial.
+
+\newpage
+
+## Selection, bias and variance sources
+
+The first table reports how often $g_1$ won in the data, how often it won under first-level perturbation and how often the first-level winner differed from the observed winner. Percentages in parentheses are MCSEs in percentage points, using the independent trial as the unit. The complementary identity is induced by that same selection.
+
+```{r,results='asis'}
+x <- sl[target=="selected"][match(designs,design)]
+showp <- function(p,se) sprintf("%.1f (%.2f)",100*p,100*se)
+tab(data.frame(Scenario=titlecase(x$design),"Observed g1"=showp(x$p_g1,x$mcse_g1),
+  "Perturbed g1"=showp(x$p_first_g1,x$mcse_first_g1),"Changed winner"=showp(x$p_reselected,x$mcse_reselected),check.names=FALSE))
+```
+
+The means below compare each estimate to the population coefficient of its own reporting coordinate. Bias equals estimate minus that trial's target. All interval methods in a trial used the same unadjusted and MR estimates whenever those centers were called for.
+
+```{r,results='asis'}
+tab(rowfun(grid,function(target,design) {
+ vals <- vapply(c("beta_hat","beta_mr","bias_unadjusted","bias_mr"),function(k)
+   val(design,target,methods[1],k),numeric(1))
+ data.frame(Scenario=titlecase(design),Target=titlecase(target),Unadjusted=fmt(vals[1]),MR=fmt(vals[2]),
+  "Unadjusted bias"=fmt(vals[3]),"MR bias"=fmt(vals[4]),check.names=FALSE)
+}))
+```
+
+Each variance-source triple gives counts using corrected IJ / raw IJ / Wald fallback. The first-level column counts calibration states. A trial with a warning was retained if its analysis succeeded. Finite endpoint denominators are given on the scenario pages.
+
+```{r,results='asis'}
+tab(rowfun(grid,function(target,design) {
+ t<-target; d<-design; x<-sl[target==t & design==d]; triple <- function(x) paste(fnum(unlist(x)),collapse=" / ")
+ data.frame(Scenario=titlecase(d),Target=titlecase(t),Observed=triple(x[,.(observed_corrected,observed_raw,observed_wald)]),
+ "First-level"=triple(x[,.(child_corrected,child_raw,child_wald)]),Unavailable=fnum(x$child_unavailable),check.names=FALSE)
+}))
+```
+
+At the tie, MR reduced the selected bias from 0.0946 to 0.0324 and the magnitude of complement bias from 0.0945 to 0.0341. The close scenario behaved similarly. Under separation, the observed winner was $g_1$ in 983 trials; MR changed the selected bias from 0.00667 to $-0.0169$ and the complement bias from 0.00354 to 0.0275. The correction therefore increased the absolute bias of both estimates in that design.
+
+The accompanying numerical files retain both correction terms, fitted effects and covariance, observed and calibration-state scale sources, selection counts and calibrated quantiles for each analysis. Tables of estimates include the MCSE for every reported mean.
+
+```{r,results='asis'}
+for (d in designs) {
+ cat("\n\\newpage\n\n## ",titlecase(d)," scenario\n\n",sep="")
+ cat("Coverage counts are successes out of the available trials for each method and target. Parentheses give binomial MCSE in percentage points. The final two columns count two-sided lower-limit failures ($L > \\beta$) and upper-limit failures ($U < \\beta$).\n\n")
+ for (t in targets) {
+   cat("### ",titlecase(t),"\n\n",sep="")
+   z <- lapply(seq_along(methods),function(j){
+      yy <- lapply(c("cover_lower","cover_upper","cover_two","lower_two_error","upper_two_error"),
+        function(k) covrow(d,t,methods[j],k))
+      ns <- unique(vapply(yy,function(y)y$available,integer(1)))
+      stopifnot(length(ns)==1L)
+      cc <- vapply(yy,function(y)sprintf("%d (%.2f)",y$count,100*y$mcse),character(1))
+      as.data.frame(as.list(setNames(c(short[j],ns,cc),c("Method","N","Lower","Upper","Two-sided","Low fail","Up fail"))),check.names=FALSE)
+   })
+   tab(do.call(rbind,z))
+ }
+ cat("### Mean endpoints and width\n\n")
+ cat("Each entry is an average of within-trial limits or widths. L1 and U1 are distinct one-sided procedures. L2 and U2 belong to the same two-sided interval.\n\n")
+ rows <- lapply(targets,function(t) do.call(rbind,lapply(seq_along(methods),function(j){
+   values<-vapply(c("lower_95","upper_95","lower_95_two_sided","upper_95_two_sided","width"),
+      function(k) fmt(val(d,t,methods[j],k)),character(1))
+   as.data.frame(as.list(setNames(c(titlecase(t),short[j],values),c("Target","Method","L1","U1","L2","U2","Width"))),check.names=FALSE)
+ })))
+ tab(do.call(rbind,rows))
+}
+```
+
+\newpage
+
+## Computing record and reproducibility
+
+```{r,results='asis'}
+a <- att[match(designs,design)]
+tab(data.frame(Scenario=titlecase(a$design),Attempts=a$attempted,Analyzed=a$successful,Failed=a$failed,
+ "With warnings"=a$warnings,"Mean s"=fmt(a$mean_seconds),"Median s"=fmt(a$median_seconds),
+ "Max s"=fmt(a$max_seconds),check.names=FALSE))
+```
+
+The dataset controller recorded `r rt$worker_errors` worker errors. The monitored session used `r rt$workers` dataset workers, each with one BLAS/OpenMP thread, on a host with `r rt$physical` physical cores and `r rt$logical` logical CPUs (`r rt$affinity` available to the process). Production elapsed time was `r sprintf("%.2f",rt$wall/60)` minutes. Total CPU time was `r fmt(rt$cpu/3600)` CPU-hours, equivalent to `r fmt(rt$mean_busy_cpus)` busy logical CPUs or `r fmt(100*rt$mean_busy_cpus/rt$workers)`% of the worker allocation. Per-dataset elapsed time had mean `r fmt(rt$dataset_mean)`, median `r fmt(rt$dataset_median)` and maximum `r fmt(rt$dataset_max)` seconds. Peak sampled process-tree proportional memory was `r fmt(rt$sampled_peak_pss_GiB)` GiB. The largest sampling gap was `r fmt(rt$max_sample_gap)` seconds. The monitor includes driver startup and shutdown in wall time.
+
+The campaign used deterministic L’Ecuyer-CMRG dataset streams 601–3600, disjoint from the previous 600. An atomic record preserves every completed attempt. The implementation baseline was local commit `bfa2d18715446aa188643fb21ec2cc298cb3682a` on `experimental/mr-development`. The entry-point check reproduced the archived trial's ten reference endpoint rows to machine precision and compared standalone with joint ordinary calibration. The review package includes the source identities, configuration, software record, branch status and compact copy of all inference records.
+
+### Using the numerical record
+
+- **coverage.csv** gives counts, available and attempted denominators, rates and MCSEs for all five coverage or error events.
+- **estimates.csv** gives the means and MCSEs for bias, limits, width and signed distances for each method and reporting target. All distances were formed within trial: center minus lower limit, and upper limit minus center, from both the unadjusted and MR centers. One-sided and two-sided distances have distinct names.
+- **paired.csv** gives ordinary-minus-IJ coverage and endpoint differences, discordant coverage counts and paired MCSEs. **selection_and_sources.csv** gives observed and perturbed winner counts and IJ variance-source frequencies.
+- **full/** contains the unscored fitted analyses plus trial, covariance, diagnostic and scored interval tables. The campaign README gives the exact commands for resuming, regenerating tables and rendering from saved results.
+
+The sample size and Monte Carlo errors quantify repeated-trial uncertainty under the frozen designs. The reported precision includes the finite multiplier banks used in each trial. The study supplies empirical operating characteristics for this fixed two-candidate Cox procedure.
+
+\newpage
+
+## Signed distances from both estimates
+
+Each entry is the mean of signed distances calculated trial by trial. For each set of four columns the entries are $\widehat\beta-L$, $U-\widehat\beta$, $\widetilde\beta_{\rm MR}-L$, and $U-\widetilde\beta_{\rm MR}$. The first pair of limits uses the separately calibrated one-sided bounds. The second uses the two endpoints of the two-sided interval. The numerical tables also give each entry's MCSE.
+
+```{r, results='asis'}
+for (t in targets) {
+ if (t=="complement") cat("\n\\newpage\n\n## Signed distances for the induced complement\n\nColumns use the same four signed distances for each set of limits.\n\n")
+ for (d in designs) {
+   cat("### ",titlecase(d)," scenario, ",t,"\n\n",sep="")
+   z <- lapply(seq_along(methods),function(j) {
+      a <- c("lower_distance_beta_hat","upper_distance_beta_hat","lower_distance_beta_mr","upper_distance_beta_mr")
+      y <- vapply(c(a,paste0(a,"_two_sided")),function(k)fmt(val(d,t,methods[j],k)),character(1))
+      as.data.frame(as.list(setNames(c(short[j],y),c("Method","L1 raw","U1 raw","L1 MR","U1 MR","L2 raw","U2 raw","L2 MR","U2 MR"))),check.names=FALSE)
+   })
+   cat("\\begingroup\\small\n")
+   tab(do.call(rbind,z))
+   cat("\\endgroup\n\n")
+ }
+}
+```
