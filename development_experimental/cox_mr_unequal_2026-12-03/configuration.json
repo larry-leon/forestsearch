@@ -1,0 +1,101 @@
+{
+  "study": "Unequal-size overlapping Cox candidates",
+  "n": 500,
+  "replicates_per_design": 1000,
+  "designs": {
+    "minus2": {
+      "beta": [
+        0.2,
+        -0.4261930224744546,
+        0.8261930224744547,
+        0.2
+      ]
+    },
+    "minus1": {
+      "beta": [
+        0.2,
+        -0.10520881478158328,
+        0.5052088147815833,
+        0.2
+      ]
+    },
+    "tie": {
+      "beta": [
+        0.2,
+        0.2,
+        0.2,
+        0.2
+      ]
+    },
+    "plus1": {
+      "beta": [
+        0.2,
+        0.5004474134061181,
+        -0.10044741340611801,
+        0.2
+      ]
+    },
+    "plus2": {
+      "beta": [
+        0.2,
+        0.8086909135324396,
+        -0.4086909135324395,
+        0.2
+      ]
+    }
+  },
+  "stratum_order": [
+    "00",
+    "10",
+    "01",
+    "11"
+  ],
+  "stratum_probabilities": [
+    0.4,
+    0.1,
+    0.3,
+    0.2
+  ],
+  "treatment_probability": 0.5,
+  "baseline_hazard": 0.04,
+  "censoring_hazard": 0.025,
+  "administrative_followup": 8,
+  "candidates": {
+    "g1": "x1=1",
+    "g2": "x2=1"
+  },
+  "analysis": {
+    "outcome_type": "survival",
+    "effect_measure": "HR",
+    "treatment": "A",
+    "outcome": "time",
+    "event": "event",
+    "adjustment": {},
+    "cox_ties": "Efron (coxph default)",
+    "cox_timefix": true,
+    "selection": "maxeff",
+    "screening": "none",
+    "complement": "induced by winning subgroup"
+  },
+  "methods": [
+    "Naive robust Wald",
+    "Simultaneous",
+    "MR-shifted simultaneous",
+    "Original normal MR-IJ",
+    "Blocked calibrated IJ",
+    "Ordinary robust-SE MR"
+  ],
+  "resampling": {
+    "M": 5000,
+    "B1": 1000,
+    "block_states": 32,
+    "quantile_type": 1,
+    "gaussian": true
+  },
+  "seed": 20261203,
+  "mapper_workers": 90,
+  "fidelity": "Inference uses only each observed simulated dataset, fixed candidate memberships, the model specification, fitted influence contributions and explicit Gaussian multipliers. DGM values are attached after inference only for operating-characteristic scoring.",
+  "predecessor": "5b5e1aa99c5322ca391e09f794f772a6a6d3a106",
+  "stream_offset": 3600,
+  "threads": 1
+}

@@ -26,7 +26,8 @@ mr_exp_block_ij <- function(xi, residual, fallback_se) {
 # It returns one candidate index per draw, or NA for no winner. The pilot uses
 # the existing fixed-family max-effect/first-tie convention at both levels.
 mr_exp_calibration_bank <- function(fit, star, inner, ij=TRUE, block=32L,
-                                    select=function(x) max.col(t(x),ties.method="first")) {
+                                    select=function(x) max.col(t(x),ties.method="first"),
+                                    record_selection=FALSE) {
   stopifnot(is.matrix(star),is.matrix(inner),nrow(inner)==nrow(fit$Psi),
     nrow(star)==nrow(inner),ncol(star)>0,ncol(inner)>=2,block>=1,
     length(fit$beta_comp)==length(fit$beta_sub))
@@ -40,6 +41,8 @@ mr_exp_calibration_bank <- function(fit, star, inner, ij=TRUE, block=32L,
   m <- seq_len(ncol(inner))
   h <- select(outer[g,,drop=FALSE])
   stopifnot(length(h)==ncol(star),all(is.na(h) | h %in% g))
+  if(record_selection) transitions <- matrix(0,G,G+1L,
+    dimnames=list(parent=seq_len(G),child=c(seq_len(G),"none")))
   b <- seq_along(h)
   res <- data.frame(selected_index=h)
   output_fields <- c("mr","bias_selection","bias_fixed","n_inner",
@@ -59,6 +62,10 @@ mr_exp_calibration_bank <- function(fit, star, inner, ij=TRUE, block=32L,
       if(is.na(h[j])) next
       chosen <- select(sweep(delta[g,,drop=FALSE],1,outer[g,j],"+"))
       stopifnot(length(chosen)==length(m),all(is.na(chosen) | chosen %in% g))
+      if(record_selection) {
+        ids <- replace(chosen,is.na(chosen),G+1L)
+        transitions[h[j],] <- transitions[h[j],]+tabulate(ids,nbins=G+1L)
+      }
       for(target in 1:2) {
         offset <- (target-1L)*G
         id <- h[j]+offset
@@ -100,6 +107,10 @@ mr_exp_calibration_bank <- function(fit, star, inner, ij=TRUE, block=32L,
     for(s in c("raw","corrected","used","se","source")) nm[nm==paste(tar,s,sep="_")] <- paste("ij",tar,s,sep="_")
     names(res) <- nm
   }
+  if(record_selection) attr(res,"selection_diagnostics") <- list(
+    transitions=transitions, skipped_parents=sum(is.na(h)),
+    usable_selected=sum(res$n_inner_sub,na.rm=TRUE),
+    usable_complement=sum(res$n_inner_comp,na.rm=TRUE))
   res
 }
 

@@ -1,7 +1,8 @@
 # Six active fixed-candidate methods, or ordinary calibration alone.
 # Optional explicit n-subject x draw banks allow paired reproducibility.
 mr_exp_analyze <- function(data, candidates, spec, mode=c("joint","ordinary"),
-                           M=5000L, B1=1000L, seed=1L, star=NULL, inner=NULL) {
+                           M=5000L, B1=1000L, seed=1L, star=NULL, inner=NULL,
+                           record_selection=FALSE) {
   mode <- match.arg(mode)
   stopifnot(length(seed)==1L,is.finite(seed),length(M)==1L,M>=2,M==as.integer(M),
             length(B1)==1L,B1>=20,B1==as.integer(B1))
@@ -40,7 +41,7 @@ mr_exp_analyze <- function(data, candidates, spec, mode=c("joint","ordinary"),
       sub_selection_bias=z$bias_sub_selection,sub_fixed_bias=z$bias_sub_fixed,
       comp_selection_bias=z$bias_comp_selection,comp_fixed_bias=z$bias_comp_fixed)
   }
-  states <- mr_exp_calibration_bank(fit,star,inner,ij=joint)
+  states <- mr_exp_calibration_bank(fit,star,inner,ij=joint,record_selection=record_selection)
   probs <- c(.95,.05,.975,.025)
   qo <- mr_exp_ordinary_quantiles(fit,states,probs)
   ordinary <- mr_exp_ordinary_limits(fit,h,c(obs$sub_mr,obs$comp_mr),qo)
@@ -58,9 +59,11 @@ mr_exp_analyze <- function(data, candidates, spec, mode=c("joint","ordinary"),
         levels=c("ij","ij_raw","wald_fallback","unavailable"))))
     intervals <- rbind(iv[,names(ordinary)],ordinary)
   } else intervals <- ordinary
-  list(intervals=intervals,observed=obs,winner=h,labels=fit$labels,
+  result <- list(intervals=intervals,observed=obs,winner=h,labels=fit$labels,
        coefficients=c(fit$beta_sub,fit$beta_comp),covariance=fit$covariance,
        ordinary_scales=scales,critical=list(ordinary=qo,ij=qi,simultaneous=sim),
        ij_sources=sources,selection_counts=tabulate(states$selected_index,nbins=2),
        returned=sum(!is.na(states$selected_index)),B1=B1,M=M)
+  if(record_selection) result$second_layer <- attr(states,"selection_diagnostics")
+  result
 }
