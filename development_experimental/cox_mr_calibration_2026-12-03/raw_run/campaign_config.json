@@ -1,0 +1,51 @@
+{
+  "study": "fixed two-candidate Cox, no screening; three effect-gap designs",
+  "n": 500,
+  "replicates_per_design": 200,
+  "designs": {
+    "tie": {
+      "beta": [0.2, 0.2, 0.2, 0.2]
+    },
+    "close": {
+      "beta": [0.15, 0.2, 0.18, 0.23]
+    },
+    "separated": {
+      "beta": [-0.1, 0.8, -0.35, 0.4]
+    }
+  },
+  "stratum_order": ["00", "10", "01", "11"],
+  "stratum_probabilities": [0.3, 0.2, 0.2, 0.3],
+  "treatment_probability": 0.5,
+  "baseline_hazard": 0.04,
+  "censoring_hazard": 0.025,
+  "administrative_followup": 8,
+  "candidates": {
+    "g1": "x1=1",
+    "g2": "x2=1"
+  },
+  "analysis": {
+    "outcome_type": "survival",
+    "effect_measure": "HR",
+    "treatment": "A",
+    "outcome": "time",
+    "event": "event",
+    "adjustment": {},
+    "cox_ties": "Efron (coxph default)",
+    "cox_timefix": true,
+    "selection": "maxeff",
+    "screening": "none",
+    "complement": "induced by winning subgroup"
+  },
+  "methods": ["Simultaneous", "MR-shifted simultaneous", "Original normal MR-IJ", "Calibrated IJ", "Iterated calibrated IJ"],
+  "resampling": {
+    "first_level": 96,
+    "conditional_second_level": 64,
+    "observed_and_perturbed_MR_IJ": 128,
+    "multiplier": "Gaussian",
+    "shared_subject_multipliers": true
+  },
+  "seed": 20261203,
+  "mapper_workers": 2,
+  "finite_bank_sensitivity": true,
+  "fidelity": "Inference uses only each observed simulated dataset, fixed candidate memberships, the model specification, fitted influence contributions and explicit Gaussian multipliers. DGM values are attached after inference only for operating-characteristic scoring."
+}

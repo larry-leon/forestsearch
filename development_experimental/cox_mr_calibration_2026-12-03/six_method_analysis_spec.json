@@ -1,0 +1,26 @@
+{
+  "campaign": "Cox fixed two-candidate no-screen diagnostic",
+  "six_interval_methods": [
+    "Naive unadjusted",
+    "Original normal MR-IJ",
+    "Nested MR calibrated IJ",
+    "Iterated calibrated IJ",
+    "Simultaneous",
+    "MR-shifted simultaneous"
+  ],
+  "core_run_methods": [
+    "Simultaneous",
+    "MR-shifted simultaneous",
+    "Original normal MR-IJ",
+    "Calibrated IJ",
+    "Iterated calibrated IJ"
+  ],
+  "derived_method": "Naive unadjusted interval computed after the run from saved estimate_naive and model_se; no simulated data or multiplier draws generated",
+  "name_mapping": {
+    "Calibrated IJ": "Nested MR calibrated IJ"
+  },
+  "same_data_and_selected_identity": true,
+  "simultaneous_rule": "The MR-shifted procedure uses the identical estimated-data max-t critical value and ordinary model SE as the unshifted simultaneous procedure.",
+  "resampling": "Shared subject Gaussian multipliers; no Cox refits in multiplier layers.",
+  "fidelity": "Inference uses observed data, fitted influence contributions, and analysis specification only. DGM quantities are used solely to generate outcomes and score against population targets after inference."
+}

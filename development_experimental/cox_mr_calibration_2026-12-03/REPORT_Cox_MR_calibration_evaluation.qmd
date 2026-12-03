@@ -1,0 +1,248 @@
+---
+title: "Experimental Cox evaluation of nested and iterated MR calibration"
+subtitle: "Six paired interval procedures for a selected subgroup and its induced complement"
+author: "forestsearch experimental MR workstream"
+date: "2026-12-03"
+format:
+  pdf:
+    documentclass: article
+    geometry: margin=0.62in
+    toc: false
+    number-sections: true
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r setup}
+knitr::opts_chunk$set(echo=FALSE,warning=FALSE,message=FALSE,
+  fig.align="center",out.width="0.98\\linewidth")
+res <- read.csv("results/trial_method_results.csv",check.names=FALSE)
+summ <- read.csv("results/summary_by_design_target_method.csv",check.names=FALSE)
+paired <- read.csv("results/paired_coverage_comparisons.csv",check.names=FALSE)
+cond <- read.csv("results/summary_by_design_target_method_selected_identity.csv",check.names=FALSE)
+targets <- read.csv("population_cox_targets.csv",check.names=FALSE)
+fits <- read.csv("cox_fit_diagnostics.csv",check.names=FALSE)
+diag <- read.csv("trial_diagnostics.csv",check.names=FALSE)
+finite <- read.csv("finite_bank_sensitivity.csv",check.names=FALSE)
+sources <- read.csv("results/ij_source_frequencies.csv",check.names=FALSE)
+select_freq <- read.csv("results/selection_reselection_summary.csv",check.names=FALSE)
+status <- read.csv("run_status.csv",check.names=FALSE)
+versions <- read.csv("software_versions.csv",check.names=FALSE)
+timing <- read.csv("runtime_summary.csv",check.names=FALSE)
+methods <- c("Naive unadjusted","Original normal MR-IJ",
+  "Nested MR calibrated IJ","Iterated calibrated IJ",
+  "Simultaneous","MR-shifted simultaneous")
+short <- c("Naive","Original IJ","Nested MR","Iterated MR","Simultaneous","MR-shifted sim")
+fmtcov <- function(k,n,x,se) sprintf("%d/%d; %.1f (%.1f)",k,n,100*x,100*se)
+```
+
+# Findings and decision
+
+The saved campaign completed **200 generated datasets per design (600 total), with all six procedures paired on the same data and observed winner**. In the exact-effect tie design, the iterated lower bound covered the selected-subgroup population target in 91.0% of trials (Monte Carlo SE 2.0 percentage points); the F1-calibrated nested-MR bound covered in 93.0% (1.8 pp). The corresponding induced-complement rates were 95.0% (1.5 pp) and 95.0% (1.5 pp). Thus this small fitted-Cox pilot does not reproduce the approximately 94.5% Gaussian known-covariance reference for the selected target. The 3.5-point difference from 94.5% is about 1.7 pilot MCSEs, so it is suggestive rather than a precise discrepancy estimate.
+
+Across the close and separated designs, iterated selected-subgroup lower coverage was 90.5% in each; complement rates were 89.5% and 93.0%. The fitted-IJ normal interval covered at or near 100% in most cells and was much wider. The max-t simultaneous procedures were also high in this pilot. These are operating-characteristic estimates for one specified Cox model and a modest outer sample; they do not establish validity or failure generally.
+
+**Recommendation:** no-go for a broad Cox coverage campaign at the current multiplier-bank sizes. The one-dataset bank refinement changed iterated critical quantiles by as much as 0.794, and selected-target F2 IJ source counts were not retained. First stabilize and instrument the conditional calibration, then run a larger, prespecified Cox pilot. Stage B, the exact original S4 trial-ID 1--30 comparison across forest search, GRF, and DINA, is separately blocked because its task-specific generator, rules, and saved paired records are absent from the authorized checkout.
+
+# Scope and inferential fidelity
+
+This is a no-screening, fixed two-candidate Cox diagnostic at $n=500$, not a full coverage campaign. Every inference procedure uses only the simulated dataset being analyzed, the fixed candidate membership, the Cox specification, fitted participant-level influence contributions, and explicit Gaussian multipliers. DGM parameters are used to generate outcomes and, after inference, to score against population targets. No DGM parameter, covariance, truth-derived critical value, or target enters the inference worker. The simultaneous critical values use the estimated four-coordinate influence covariance from that trial.
+
+Each patient trial used 128 Gaussian multipliers for observed/perturbed MR-IJ, 96 shared-subject first-level perturbations, and 64 conditional second-level perturbations. Dataset-level execution used two workers with BLAS threads set to one. There is no Cox refit in either multiplier layer: the fitted subject-aligned influence columns are perturbed with common subject multipliers, preserving overlap covariance. The observed estimator continues to call `fs_mr_inference(ci_method="ij", ij_residual="two_term")`, including both MR terms, the existing IJ finite-draw correction, and its corrected-IJ/raw-IJ/Wald scale fallback. The fixed candidates are $g_1=\{X_1=1\}$ and $g_2=\{X_2=1\}$; $\widehat H$ is the candidate with the larger fitted log-hazard ratio. Its complement is always induced by that same winner; no complement is selected independently.
+
+For a selected identity $H$, write the two-term estimate as
+$$
+ \widetilde\beta_{MR,R(H)}=\widehat\beta_{R(H)}-
+ \widehat B_{sel,R(H)}-\widehat B_{fix,R(H)},\qquad R(H)\in\{H,H^c\}.
+$$
+Both correction terms average over the same usable multiplier draws. At the first level, the selected identity is recomputed. The studentized error is
+$$
+ T^*_R=\frac{\widetilde\beta^*_{MR,R(H^*)}-\widehat\beta_{R(H^*)}}
+ {s^*_{IJ,R(H^*)}},
+$$
+centered on the unadjusted coefficient for the child-selected identity in its immediate parent dataset. At level two, the same rule is applied relative to the immediate first-level parent:
+$$
+ T^{**}_{R,b}=\frac{\widetilde\beta^{**}_{MR,R(H^{**})}-
+ \widehat\beta^*_{R(H^{**})}}{s^{**}_{IJ,R(H^{**})}}.
+$$
+The complement uses $H^c$ at that level. The nested calibration uses the empirical first-level law $F_1$ of $T^*$, with $q_N(p)=F_1^{-1}(p)$. For iterated prepivoting, $U_b^*=F_{2,b}(T_b^*)$, $G$ is the empirical distribution of $U_b^*$, and $q_I(p)=F_1^{-1}\{G^{-1}(p)\}$. All inverse empirical CDFs use type 1. This separates resampling for MR/IJ calculation from resampling for distributional calibration.
+
+The six one-sided lower limits are
+$$
+\begin{array}{ll}
+L_{naive}=\widehat\beta_H-z_{.95}s_{model,H},&
+L_{IJ}=\widetilde\beta_{MR,H}-z_{.95}s_{IJ,H},\\
+L_{nested}=\widetilde\beta_{MR,H}-q_N(.95)s_{IJ,H},&
+L_{iter}=\widetilde\beta_{MR,H}-q_I(.95)s_{IJ,H},\\
+L_{sim}=\widehat\beta_H-c_{sim}s_{model,H},&
+L_{MRsim}=\widetilde\beta_{MR,H}-c_{sim}s_{model,H}.
+\end{array}
+$$
+The same max-$t$ critical value $c_{sim}$ and selected ordinary SE scale are used in the last two limits. Upper and equal-tail two-sided endpoints use the corresponding .05 and .975/.025 quantiles (or simultaneous max-$t$ quantiles). `Naive unadjusted` was formed deterministically after the trial run from each saved β-hat and model SE; it used the same selected identity and created no new data or multiplier draws. `Calibrated IJ` from the five-method runner is labeled `Nested MR calibrated IJ` in the six-method output.
+
+# Cox data-generating model and targets
+
+Four baseline strata have probabilities $P(00,10,01,11)=(.30,.20,.20,.30)$, so the two candidates overlap. Treatment is randomized independently with probability .5. Event time is exponential with hazard $0.04\exp(A\beta_j)$, independent censoring is exponential with rate .025, and follow-up is administratively limited to 8. The analysis fits `coxph(Surv(time,event) ~ A)` separately in each candidate and its complement. Ties use Efron and `timefix=TRUE`, the `coxph()` defaults. All scenarios share the same candidate definitions and censoring mechanism.
+
+When stratum effects differ, a candidate target is the population partial-likelihood projection for the within-candidate one-coefficient Cox model: the root of its expected partial-likelihood score under the specified mixture, censoring, and follow-up. Complement targets are defined the same way. These targets were evaluated by deterministic quadrature only after inference. The true candidate target gap is $\beta_{g_1}-\beta_{g_2}$; it is a log-HR difference, not a multiple of an estimated SE.
+
+```{r targets}
+ss <- aggregate(model_se ~ design, data=subset(res,target=="selected" & method=="Naive unadjusted"), FUN=mean)
+tt <- merge(targets,ss,by="design")
+tt$gap_over_mean_selected_model_se <- tt$candidate_gap_g1_minus_g2/tt$model_se
+target_show <- data.frame(Design=tt$design,`g1 target`=tt$beta_g1,`g2 target`=tt$beta_g2,
+  `g1 complement`=tt$beta_g1_complement,`g2 complement`=tt$beta_g2_complement,
+  `true gap`=tt$candidate_gap_g1_minus_g2,`mean selected model SE`=tt$model_se,
+  `gap / SE`=tt$gap_over_mean_selected_model_se,check.names=FALSE)
+knitr::kable(target_show,digits=4,caption="Population Cox working targets and descriptive gap/SE scale")
+```
+
+The tie uses stratum effects $(.20,.20,.20,.20)$, giving a true zero candidate-target gap and target 0.20 for both subgroups and both complements. The close effects are $(.15,.20,.18,.23)$; the population candidate gap is 0.00788. The separated effects are $(-.10,.80,-.35,.40)$; the candidate gap is 0.42519. The latter corresponds to about 1.85 mean selected model SEs in this pilot. These are true target gaps; sampling SEs are estimated from each fitted dataset.
+
+# Paired coverage
+
+Coverage is marginal over the winner selected in the observed data. A lower bound covers if $L\le\theta_{R(H)}$; an upper bound covers if $U\ge\theta_{R(H)}$; two-sided coverage requires both. Parentheses show the binomial Monte Carlo SE in percentage points. Each cell has 200 available intervals. Detailed paired differences for every method pair and both targets are in `results/paired_coverage_comparisons.csv`.
+
+```{r coverage, results="asis"}
+for (target in c("selected","complement")) {
+  d <- summ[summ$target==target,]
+  d$method <- factor(d$method,levels=methods,labels=short)
+  d <- d[order(d$design,d$method),]
+  show <- data.frame(Design=d$design,Method=d$method,
+    `Lower n/N; % (MCSE pp)`=fmtcov(d$lower_covered,d$interval_available,d$lower_coverage,d$lower_mcse),
+    `Upper n/N; % (MCSE pp)`=fmtcov(d$upper_covered,d$interval_available,d$upper_coverage,d$upper_mcse),
+    `Two-sided n/N; % (MCSE pp)`=fmtcov(d$two_sided_covered,d$interval_available,d$two_sided_coverage,d$two_sided_mcse),
+    check.names=FALSE)
+  print(knitr::kable(show,format="latex",booktabs=TRUE,caption=paste("Coverage —",target)))
+}
+```
+
+```{r figure, fig.width=8.4, fig.height=6.1}
+long <- rbind(
+  data.frame(summ[,c("design","target","method")],endpoint="Lower",coverage=summ$lower_coverage,mcse=summ$lower_mcse),
+  data.frame(summ[,c("design","target","method")],endpoint="Upper",coverage=summ$upper_coverage,mcse=summ$upper_mcse),
+  data.frame(summ[,c("design","target","method")],endpoint="Two-sided",coverage=summ$two_sided_coverage,mcse=summ$two_sided_mcse))
+long$method <- factor(long$method,levels=methods,labels=short)
+long$design <- factor(long$design,levels=c("tie","close","separated"))
+if (requireNamespace("ggplot2",quietly=TRUE)) {
+ print(ggplot2::ggplot(long,ggplot2::aes(x=method,y=coverage,color=design,group=design))+
+   ggplot2::geom_hline(yintercept=.95,linetype=2,color="grey40")+
+   ggplot2::geom_point(position=ggplot2::position_dodge(width=.35),size=1.8)+
+   ggplot2::geom_errorbar(ggplot2::aes(ymin=pmax(0,coverage-1.96*mcse),ymax=pmin(1,coverage+1.96*mcse)),width=.13,position=ggplot2::position_dodge(width=.35))+
+   ggplot2::facet_grid(endpoint~target)+ggplot2::coord_flip()+
+   ggplot2::labs(x=NULL,y="Empirical coverage",color="Design")+
+   ggplot2::theme_bw(base_size=8)+ggplot2::theme(legend.position="bottom"))
+} else {plot.new();text(.5,.5,"ggplot2 unavailable; see table")}
+```
+
+At the tie, the selected-target nested lower limit covered 93.0% and the iterated limit 91.0%; their paired difference (iterated minus nested) was -2.0 pp (paired MCSE 1.6 pp). For the complement, both covered 95.0%; paired difference was 0.0 pp (1.0 pp). In all six design/target cells, iterated lower coverage was below the simultaneous benchmark by 4.5--10.0 points; paired MCSEs were 1.5--2.1 points. These comparisons are not a theorem, and the n=200 pilot has limited precision.
+
+# Bias, endpoint, and precision comparison
+
+The selection adjustment changes the point estimate; interval calibration changes the critical value and scale. These are distinct effects. For a selected target, mean MR-minus-naive point shifts were −0.061, −0.058, and −0.025 log-HR in tie, close, and separated designs. Complement shifts were +0.058, +0.061, and +0.023. Mean MR bias and its Monte Carlo SE are repeated by method in the per-trial results; the unique point-estimate decomposition is below.
+
+```{r bias}
+point <- unique(res[,c("design","trial_id","target","naive_bias","mr_bias","bias_adjustment_mr_minus_naive")])
+bp_rows <- lapply(split(point,list(point$design,point$target),drop=TRUE),function(d) data.frame(
+  Design=d$design[[1]],Target=d$target[[1]],n=nrow(d),
+  `Mean naive bias (MCSE)`=sprintf("%.3f (%.3f)",mean(d$naive_bias),sd(d$naive_bias)/sqrt(nrow(d))),
+  `Mean MR bias (MCSE)`=sprintf("%.3f (%.3f)",mean(d$mr_bias),sd(d$mr_bias)/sqrt(nrow(d))),
+  `Mean MR - naive shift`=mean(d$bias_adjustment_mr_minus_naive),check.names=FALSE))
+bp <- do.call(rbind,bp_rows)
+rownames(bp) <- NULL
+knitr::kable(bp,digits=3,caption="Point-estimate bias decomposition and Monte Carlo SE")
+```
+
+The following tables report mean lower and upper limits, equal-tail width, the interval deduction from each procedure's own point estimate, and both bound distances from the MR-adjusted estimate. This separates calibration effects from the MR point shift.
+
+```{r precision, results="asis"}
+for (target in c("selected","complement")) {
+ d <- summ[summ$target==target,]
+ d$method <- factor(d$method,levels=methods,labels=short)
+ d <- d[order(d$design,d$method),]
+ show <- data.frame(Design=d$design,Method=d$method,
+   `MR bias (MCSE)`=sprintf("%.3f (%.3f)",d$mean_mr_bias,d$se_mr_bias),
+   `Mean lower`=round(d$mean_lower,3),`Mean upper`=round(d$mean_upper,3),
+   `Mean two-sided width`=round(d$mean_width_two_sided,3),check.names=FALSE)
+ print(knitr::kable(show,format="latex",booktabs=TRUE,caption=paste("Bias and mean bound locations —",target)))
+ distance <- data.frame(Design=d$design,Method=d$method,
+   `L deduction`=round(d$mean_lower_deduction,3),
+   `MR - L`=round(d$mean_lower_distance_from_mr,3),
+   `U - MR`=round(d$mean_upper_distance_from_mr,3),check.names=FALSE)
+ print(knitr::kable(distance,format="latex",booktabs=TRUE,size="small",caption=paste("Interval deductions/distances from MR estimate —",target)))
+}
+```
+
+The ordinary model SE averaged about 0.23--0.27 log-HR units, while the reported IJ SE averaged 0.43--0.52. The original normal MR-IJ intervals were consequently much wider than the calibrated or model-SE intervals and had near-perfect pilot coverage. The four-coordinate simultaneous interval and its MR-shifted version have identical scales and critical values; their coverage may differ because the point center moves. They did differ in several cells, so the shift is not coverage-neutral.
+
+# Paired comparisons and finite-bank stability
+
+The full CSV contains paired differences for all six method pairs, all three coverage endpoints, each design, and each target. In the tie selected-target lower comparison, iterated minus nested coverage was -2.0 pp (paired MCSE 1.6 pp), iterated minus simultaneous was -8.0 pp (1.9 pp), and MR-shifted simultaneous minus simultaneous was 0.0 pp (0.0 pp). The latter equality is specific to this paired cell; in other cells the MR shift changed coverage despite using the identical critical value and fitted scale.
+
+The finite-bank check reused one saved patient dataset (trial 1 in each design), doubled the banks from $B_1=96,B_2=64,M=128$ to $B_1=192,B_2=128,M=256$, and preserved the random-stream prefixes. It did not add outer trials. Across the 24 selected/complement quantiles, the maximum absolute primary-to-high-bank quantile change was 0.260 for F1-calibrated nested MR and 0.794 for iterated MR. Because only three patient datasets were checked, this is a resolution warning, not a general error bound. It motivates larger inner banks before interpreting small coverage differences.
+
+```{r finite}
+finite$abs_nested <- abs(finite$q_calibrated_difference)
+finite$abs_iterated <- abs(finite$q_iterated_difference)
+fs <- aggregate(cbind(abs_nested,abs_iterated)~design+target,finite,max)
+knitr::kable(fs,digits=3,caption="Maximum absolute quantile change on the one-dataset-per-design bank refinement")
+```
+
+# Failures, warning and IJ-source accounting
+
+All **600/600** trial-level inference tasks returned results; every method had 200/200 available intervals in each design/target cell. The mirrored `coxph()` diagnostics include 2,400 candidate and complement fits (four fits per trial): all succeeded, with zero fitting warnings, unusable outputs, or errors. There were 0 failed trial IDs. The candidate winner was $g_1$ in 53.5%, 53.0%, and 97.0% of tie, close, and separated trials; the separated $g_2$ conditional stratum therefore has only six trials and is too sparse for stable conditional coverage. First-layer reselection frequencies were 25.6%, 22.8%, and 7.9% for tie, close, and separated; conditional second-layer re-selection averaged 20.3%, 18.8%, and 9.5%. The machine-readable summary includes denominators and Monte Carlo SEs.
+
+```{r selection, results="asis"}
+sel_show <- data.frame(Design=select_freq$design,`Selected g1, n/N`=sprintf("%d/%d (%.1f%%)",select_freq$selected_g1,select_freq$datasets,100*select_freq$selection_probability_g1),
+  `Selected g2, n/N`=sprintf("%d/%d (%.1f%%)",select_freq$selected_g2,select_freq$datasets,100*select_freq$selection_probability_g2),
+  `First-level reselection (MCSE pp)`=sprintf("%.1f (%.1f)",100*select_freq$f1_reselection_rate,100*select_freq$f1_reselection_mcse),
+  `Conditional re-selection (MCSE pp)`=sprintf("%.1f (%.1f)",100*select_freq$conditional_f2_reselection_rate,100*select_freq$conditional_f2_reselection_mcse),check.names=FALSE)
+knitr::kable(sel_show,caption="Observed selection and multiplier re-selection frequencies")
+```
+
+The observed-data subgroup and complement IJ scales used the corrected IJ source in all 600 trials, with no raw-IJ or Wald fallback. At the first multiplier level, 29 of 57,600 selected-target state/fit entries used the raw-IJ fallback (16 close, 4 separated, 9 tie); the remainder and all complement entries used corrected IJ. No Wald fallback occurred in the retained observed/F1 records. The F2-level source frequencies were not serialized by the existing calibration result object; they are not reconstructed or inferred here. This instrumentation gap is a remaining implementation limitation.
+
+```{r sources}
+source_show <- data.frame(Design=sources$design,Layer=sources$layer,Target=sources$target,
+  `IJ source`=sources$source,Count=sources$n,Denominator=sources$denominator,
+  `Frequency`=sprintf("%.5f",sources$frequency),check.names=FALSE)
+knitr::kable(source_show,caption="Retained observed and first-level IJ source counts; no F2 source records were saved")
+```
+
+# Validation, runtime, and source integrity
+
+The small Cox calibration test passed: zero-perturbation subgroup/complement MR and IJ replay against the existing package helper; immediate-parent centering at both levels; winner reselection and complement mapping; full four-coordinate covariance including overlap cross-covariance; a manually reproduced max-$t$ critical value; all six endpoint formulas; identical simultaneous/MR-shifted critical value and scale; empirical quantile orientation; and exact serial/two-worker results. The existing GLM/Cox first-layer regression test also passed, including its zero-replay, two-term IJ, and serial/parallel checks. The source-integrity guard confirms 125 frozen legacy `R/` files match baseline `ee6d47854a86a604992689471a72f95cff67e1b5`, with no legacy `R/` edits or additions.
+
+The three-case resampling timing pilot took 42.9 seconds total at the primary bank sizes. The main 600-trial job took 4,983.4 seconds through its final primary checkpoint; the resumed sensitivity and post-run aggregation took 191.9 seconds, for about 5,175 seconds (86.3 minutes) across these measured stages. Each saved trial task averaged 14.7 seconds. See the timing and software CSVs for details and versions.
+
+```{r runtime}
+status_show <- data.frame(Status="complete",`Completed trials`=600,`Planned trials`=600)
+knitr::kable(status_show,caption="Final primary campaign status")
+time_show <- data.frame(Stage=c("Timing pilot (3 cases)","Primary trials (600)","Finite-bank/resumed processing (3 reuse cases)","Measured total"),
+  `Seconds`=round(timing$elapsed_seconds,1),Details=timing$notes,check.names=FALSE)
+knitr::kable(time_show,caption="Measured pilot, primary-run, and refinement time")
+knitr::kable(versions,caption="Software and repository identity")
+```
+
+# Stage B: exact S4 inputs unavailable
+
+Stage B was not run. The scoped search of this forestsearch checkout found no task-specific original S4 Cox generator, identifier-specific forest-search/GRF/DINA selection rules, or paired datasets for trial IDs 1--30 at $n=500$. These inputs are necessary to reproduce the requested archived design exactly. No approximate or substitute Stage B design was run. The search log and availability record are included. Stage B can resume only when the exact S4 generator/configuration and paired trial records are made available within the authorized scope.
+
+# Limitations and next decision
+
+This pilot provides no blanket coverage claim. It is limited to $n=500$, two fixed overlapping candidates, no screening, the specified Cox working model and three DGM patterns, and finite multiplier banks. Under heterogeneous effects the reported targets are Cox projections, not stratum coefficients. The 200-trial outer sample yields MCSEs around 1.5--2.5 pp for many coverages, and the one-case-per-design bank refinement is noisy. The Gaussian OLS residual-variance and exact (t)/degrees-of-freedom identities do not transfer to Cox. Cox/GLM portability rests on valid subject-aligned joint influence representations and their model-specific targets; it is not established by this pilot.
+
+The tie selected-target iterated lower coverage is 91.0% (MCSE 2.0 pp), not the Gaussian 94.5% reference; the pilot is too small to determine whether the difference is systematic. The finite-bank changes and absent F2 source counts make a broad campaign premature. A limited follow-up should first increase and validate the inner conditional bank, serialize IJ source/fallback status at each level, and then revisit the outer sample size. The exact S4 comparison remains blocked until its original sources are available.
+
+# Reproduction
+
+The six-method tables are regenerated from saved trial-level results without simulation:
+
+```bash
+Rscript postprocess_cox_mr_calibration.R raw_run results
+quarto render REPORT_Cox_MR_calibration_evaluation.qmd --to pdf
+```
+
+The full primary run can be reproduced/resumed with the included `run_cox_mr_calibration.R`, using `campaign_config.json`; atomic per-trial checkpoints are preserved in the Downloads return folder and excluded from the repository ZIP. The report uses no manuscript files and the manuscript was not modified.

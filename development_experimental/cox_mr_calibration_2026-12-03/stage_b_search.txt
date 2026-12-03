@@ -1,0 +1,9 @@
+Scope: forestsearch repository only; no other repository searched.
+
+$ find . -type f ( -iname *s4*cox* -o -iname *cox*s4* -o -iname *trial*001* ) -print
+(no matching files)
+exit_code=0
+
+$ rg -l -i S4\.3|S4 Cox|Cox S4|original S4|trial IDs? ?1.?30 --glob *.R --glob *.qmd --glob *.md --glob *.txt .
+(no matching text)
+exit_code=1 (1 means no matches)

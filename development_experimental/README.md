@@ -1,13 +1,17 @@
-# Non-invasive experimental MR architecture audit
+# Experimental MR development
 
-This folder contains a proposed interface map, nonfunctional `mr_exp_` stubs, and a source-integrity/name-isolation check. Nothing here is sourced by forestsearch. No package source, namespace, dependency metadata, manuscript, simulation, or inference result was changed.
+This directory holds non-installed, experimental MR code, its focused tests, source-integrity checks, and the bounded Cox MR calibration pilot dated 2026-12-03. None of the code here is part of the installed forestsearch namespace or the legacy `R/` source tree.
 
-Run the read-only guard from the repository root:
+## Current experimental components
+
+- `mr_exp/`: seeded dataset mapping and experimental influence-based MR/IJ and first/second-layer calibration functions.
+- `tests/`: source-integrity guard and targeted experimental tests.
+- `cox_mr_calibration_2026-12-03/`: reproducible fixed-candidate Cox pilot, six-method paired comparison, compact results, and report. Raw per-trial checkpoint objects remain in the Downloads return folder and are not tracked.
+
+Run the legacy-source guard from the repository root:
 
 ```sh
 Rscript development_experimental/tests/test_source_integrity.R
 ```
 
-The SHA-256 manifest records all `R/` sources at baseline commit `ee6d47854a86a604992689471a72f95cff67e1b5`. New experimental R sources are excluded only by an explicit narrow name/path allowlist in the guard.
-
-`MANIFEST.sha256` records the SHA-256 hashes of all files in this folder except the manifest itself. `tests/legacy_R_SHA256_ee6d4785.txt` separately records the frozen package-source baseline.
+The SHA-256 manifest records all files in `development_experimental/` except itself. The frozen 125-file `R/` baseline is recorded separately at `tests/legacy_R_SHA256_ee6d4785.txt`.
