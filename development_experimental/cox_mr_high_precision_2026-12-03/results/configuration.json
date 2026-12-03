@@ -1,0 +1,115 @@
+{
+  "study": "Cox high-precision two-layer timing pilot",
+  "designs": {
+    "tie": {
+      "beta": [
+        0.2,
+        0.2,
+        0.2,
+        0.2
+      ]
+    },
+    "close": {
+      "beta": [
+        0.15,
+        0.2,
+        0.18,
+        0.23
+      ]
+    },
+    "separated": {
+      "beta": [
+        -0.1,
+        0.8,
+        -0.35,
+        0.4
+      ]
+    }
+  },
+  "n": 500,
+  "trial_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30
+  ],
+  "stratum_order": [
+    "00",
+    "10",
+    "01",
+    "11"
+  ],
+  "stratum_probabilities": [
+    0.3,
+    0.2,
+    0.2,
+    0.3
+  ],
+  "treatment_probability": 0.5,
+  "baseline_hazard": 0.04,
+  "censoring_hazard": 0.025,
+  "administrative_followup": 8,
+  "selection": {
+    "outcome_type": "survival",
+    "effect_measure": "HR",
+    "treatment": "A",
+    "outcome": "time",
+    "event": "event",
+    "adjustment": {},
+    "cox_ties": "Efron (coxph default)",
+    "cox_timefix": true,
+    "selection": "maxeff",
+    "screening": "none",
+    "complement": "induced by winning subgroup"
+  },
+  "M": 5000,
+  "B1": 1000,
+  "B2": 0,
+  "methods": [
+    "Naive unadjusted",
+    "Simultaneous",
+    "MR-shifted simultaneous",
+    "Original normal MR-IJ",
+    "Nested MR calibrated IJ"
+  ],
+  "targets": [
+    "selected",
+    "induced complement"
+  ],
+  "workers": 90,
+  "thread_limit": 1,
+  "starting_commit": "7b51d082c200aedd07db6e61b703d1e2e9b78cd5",
+  "legacy_baseline": "ee6d47854a86a604992689471a72f95cff67e1b5",
+  "reference_hashes": {
+    "raw_run/rng_streams.rds": "26c1b7070051295160e7a8ef0a74845bd9da46e37e90e68525d83921d0334c19",
+    "rng_seed_map.csv": "a47afc033cca7bc486929b66c04773dfc74d69917f3bfa22daea7db7a6eded4d",
+    "results/trial_method_results.csv": "7eba59008a8bfdcfd94accf628a12084e8fae7dde237e5ae71c3feb7db05dbf3",
+    "campaign_config.json": "ea3d3b2be13ff3fbcfd539ef2df5b6fec9506f742a8ed0c5c9b6cadec9bb3e23"
+  }
+}

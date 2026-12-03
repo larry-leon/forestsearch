@@ -228,7 +228,7 @@ mr_exp_mr_calibration_interval_rows <- function(fit, observed, q_f1,
         x$mr - x$ij * q[["0.05"]],
         x$mr - x$ij * q[["0.975"]], x$mr - x$ij * q[["0.025"]],
         q[["0.95"]])
-    add("Iterated calibrated IJ", x$mr - x$ij * qi[["0.95"]],
+    if (!is.null(q_iter)) add("Iterated calibrated IJ", x$mr - x$ij * qi[["0.95"]],
         x$mr - x$ij * qi[["0.05"]],
         x$mr - x$ij * qi[["0.975"]], x$mr - x$ij * qi[["0.025"]],
         qi[["0.95"]])
@@ -236,13 +236,10 @@ mr_exp_mr_calibration_interval_rows <- function(fit, observed, q_f1,
   do.call(rbind, rows)
 }
 
-mr_exp_mr_calibrate_dataset <- function(data, candidates, spec,
-                                        selected_members,
-                                        xi_star, xi_mr_star,
-                                        xi_cond, xi_mr_cond,
-                                        draws_observed = 500L,
-                                        seed_observed = 1L) {
-  fit <- mr_exp_mr_calibration_fit(data, candidates, spec)
+mr_exp_mr_calibration_observed <- function(fit, selected_members, draws_observed, seed_observed) {
+  data <- fit$data
+  spec <- fit$spec
+  candidates <- fit$candidates
   fs_mr <- getExportedValue("forestsearch", "fs_mr_inference")
   obs <- fs_mr(df = data, candidates = candidates, spec = spec,
     selected_members = selected_members,
@@ -274,6 +271,18 @@ mr_exp_mr_calibrate_dataset <- function(data, candidates, spec,
     comp_selection_bias = obs$complement$selection_bias,
     comp_fixed_bias = obs$complement$fixed_bias,
     source_package = "fs_mr_inference(ci_method='ij', ij_residual='two_term')")
+  observed
+}
+
+mr_exp_mr_calibrate_dataset <- function(data, candidates, spec,
+                                        selected_members,
+                                        xi_star, xi_mr_star,
+                                        xi_cond, xi_mr_cond,
+                                        draws_observed = 500L,
+                                        seed_observed = 1L) {
+  fit <- mr_exp_mr_calibration_fit(data, candidates, spec)
+  observed <- mr_exp_mr_calibration_observed(fit, selected_members, draws_observed, seed_observed)
+  H <- observed$selected_index
 
   xi_star <- mr_exp_mr_calibration_validate_bank(xi_star, "xi_star", nrow(data), 20L)
   xi_mr_star <- mr_exp_mr_calibration_validate_bank(xi_mr_star,

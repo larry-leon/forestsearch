@@ -1,0 +1,114 @@
+---
+title: "High-precision Cox MR calibration timing pilot"
+subtitle: "Paired comparison on the original 90 trial datasets"
+date: 2026-12-03
+format:
+  pdf:
+    papersize: letter
+    geometry: margin=0.8in
+    fontsize: 10pt
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+resdir <- if (file.exists("results/performance.json")) "results" else "cox_mr_high_precision_2026-12-03/results"
+readtab <- function(s) read.csv(file.path(resdir,paste0(s,".csv")))
+perf <- jsonlite::fromJSON(file.path(resdir,"performance.json"))
+host <- jsonlite::fromJSON(file.path(resdir,"resources.json"))
+tim <- readtab("timing_summary")
+src <- subset(readtab("sources"),Freq>0)
+stage <- readtab("timing")
+status <- readtab("status")
+q <- readtab("paired_quantile_summary")
+change <- readtab("paired_change_summary")
+counts <- readtab("coverage_counts")
+cal <- "Nested MR calibrated IJ"
+methods <- c("Naive unadjusted","Simultaneous","MR-shifted simultaneous","Original normal MR-IJ",cal)
+short <- c("Naive","Simultaneous","MR-shifted sim.","Normal MR--IJ","Calibrated IJ")
+f <- function(x) sprintf("%.1f",x)
+g <- function(x) sprintf("%.3f",x)
+order_cells <- function(d) d[order(match(d$design,c("tie","close","separated")),match(d$target,c("selected","complement"))),]
+tab <- function(x) knitr::kable(x,format="pipe",row.names=FALSE)
+```
+
+## Feasibility on this machine
+
+All 90 datasets (30 per design, 500 subjects each) completed in one simultaneous batch. With 5,000 inner Gaussian draws and 1,000 studentized draws per dataset, the dataset map took **`r f(perf$map_seconds)` seconds**. End-to-end measured production time, including R startup, output and monitor polling, was **`r f(perf$wall)` seconds**. Mean, median and maximum elapsed times within the worker were `r f(perf$elapsed_mean)`, `r f(perf$elapsed_median)` and `r f(perf$elapsed_max)` seconds. The delivered results contain all 900 sets of confidence limits (90 datasets, two targets, five methods).
+
+The AMD Threadripper PRO 5995WX had 64 physical cores and 128 logical CPUs, with affinity to CPUs 0–127. At launch, `r f(host$mem_available/2^30)` of `r f(host$mem_total/2^30)` GiB was available. The effective cgroup ancestry showed unlimited CPU quota and memory ceilings, with sufficient process and file-descriptor headroom. A preliminary measurement on tie trial 1 used the full inner bank and 32 outer perturbations. That process peaked at approximately 0.5 GiB sampled proportional memory. Combined with the resource limits, this supported the requested 90 workers.
+
+The existing dataset controller launched **`r perf$active_workers` distinct workers** with one BLAS/OpenMP thread each. Their measured CPU time totaled `r f(perf$dataset_cpu_seconds)` seconds, equivalent to `r f(perf$average_busy_cores)` logical CPUs over the map (`r f(perf$percent_worker_capacity)`% of the 90-worker allocation, `r f(perf$percent_affinity)`% of affinity capacity). Peak **sampled** aggregate proportional set size (PSS) was **`r f(perf$peak_sampled_pss_gib)` GiB** across the parent and children. Summed resident set size, which counts shared pages repeatedly, peaked at `r f(perf$peak_sampled_rss_gib)` GiB. The host retained at least `r f(perf$min_host_available_gib)` GiB of available memory at the sample times. Linux process-tree accounting was sampled throughout the run, with a maximum gap of `r f(perf$max_sample_gap)` seconds. Short-lived peaks between samples are possible.
+
+**Elapsed time per dataset (seconds).** Stage columns are means. The Cox column is the initial four-coordinate fit. The observed MR/IJ column includes additional fitting performed internally by the package. Calibration includes reselection, both bias terms, original IJ studentization and quantiles. The final step includes the joint simultaneous critical values and interval assembly.
+
+```{r}
+times <- reshape(tim[,c("design","stage","mean")], idvar="design",timevar="stage",direction="wide")
+e <- subset(tim,stage=="elapsed")
+x <- merge(times,e[,c("design","median","maximum")],by="design")
+x <- x[match(c("tie","close","separated","all"),x$design),]
+tab(data.frame(Design=x$design,Prep=f(x$mean.prepare),Cox=g(x$mean.fit),Observed=f(x$mean.observed),Calibration=f(x$mean.calibration),Final=g(x$mean.intervals),Mean=f(x$mean.elapsed),Median=f(x$median),Max=f(x$maximum)))
+```
+
+Studentized calibration accounted for `r f(100*perf$elapsed_calibration_share)`% of summed dataset elapsed time. This measurement establishes feasibility for this workload on this host. The prior timing included iterated calibration and different bank sizes, so it cannot provide a speedup estimate for worker count alone.
+
+\newpage
+
+## Reproduction and paired numerical changes
+
+The three designs, outcome generator and Cox analysis follow the previous campaign. We used its saved stream index for each design and trial ID 1–30, extended the original inner and outer Gaussian streams, and retained common subject multipliers across both candidates and complements. Each working Cox fit uses Efron ties and the default time correction. The candidate with the larger estimated log hazard ratio determines both reporting targets. All fits, influence contributions, ordinary scales and critical values come from the observed trial and the specified resampling. Population Cox targets enter only when scoring the finished intervals.
+
+The first-level statistic centers the perturbed two-term MR estimate on the original unadjusted coefficient for the **child-selected** subgroup or its induced complement. Each draw uses its own two-term IJ scale, with the package's finite-bank correction and variance-source rules. Type-1 empirical quantiles at .95 and .05 supply the one-sided lower and upper bounds. The .975 and .025 quantiles supply the two-sided limits. The simultaneous methods share the same four-coordinate max-statistic calibration and ordinary SE. Before production, small-bank replay reproduced all 900 comparison records to within $10^{-14}$ in the endpoints, with exact agreement in the recorded MR estimates and IJ scales.
+
+**Change from the small banks** (new minus old). Values below are mean absolute paired changes. MR estimates and IJ scales use log-HR units. The four quantile columns use studentized units. The two runs differ in both inner and first-level bank size. Their differences measure sensitivity to that joint change.
+
+```{r}
+ch <- subset(change,method==cal)
+w <- reshape(ch[,c("design","target","quantity","mean_abs")],timevar="quantity",idvar=c("design","target"),direction="wide")
+qq <- reshape(q[,c("design","target","p","mean_abs")],timevar="p",idvar=c("design","target"),direction="wide")
+xx <- order_cells(merge(w,qq,by=c("design","target")))
+tab(data.frame(Design=xx$design,Target=xx$target,MR=g(xx$mean_abs.estimate_mr),IJ=g(xx$mean_abs.ij_se),
+  "q.025"=g(xx$mean_abs.0.025),"q.05"=g(xx$mean_abs.0.05),"q.95"=g(xx$mean_abs.0.95),"q.975"=g(xx$mean_abs.0.975), check.names=FALSE))
+```
+
+**Calibrated IJ bound changes**, in log-HR units. Each entry gives the signed mean change followed by the mean absolute change in parentheses. The two-sided interval has separate lower and upper endpoints.
+
+```{r}
+z <- subset(ch,grepl("lower|upper",quantity)); z$pair <- sprintf("%.3f (%.3f)",z$mean,z$mean_abs)
+wide <- order_cells(reshape(z[,c("design","target","quantity","pair")],timevar="quantity",idvar=c("design","target"),direction="wide"))
+tab(data.frame(Design=wide$design,Target=wide$target,Lower=wide$pair.lower_95,Upper=wide$pair.upper_95,"Two-sided L"=wide$pair.lower_95_two_sided,"Two-sided U"=wide$pair.upper_95_two_sided,check.names=FALSE))
+```
+
+The close-design complement had the largest mean absolute change in the calibrated upper bound (0.147 log-HR). For that target, the two-sided lower and upper limits moved by 0.187 and 0.192 log-HR on average in absolute value. These comparisons use one pair of banks per trial. They do not measure the remaining Monte Carlo error at the larger banks.
+
+**Availability and variance sources.** All `r sum(stage$usable)` first-level states produced both roots. Each state evaluated 5,000 inner draws. There were `r sum(status$status!="ok")` worker failures and `r sum(!is.na(stage$warnings) & nzchar(stage$warnings))` datasets with warnings reaching the worker. The package used raw-IJ or Wald fallback in `r sum(src$Freq[src$source!="ij"])` first-level target evaluations out of 180,000. At the observed level `r sum(unique(src[c("design","trial_id","target","observed")])$observed!="ij")` of 180 target evaluations used a fallback. Per-trial counts and source labels are in the return tables.
+
+\newpage
+
+## Descriptive coverage and endpoint sensitivity
+
+Each coverage entry counts covered targets out of 30 for the indicated scenario. L and U are separate nominal 95% one-sided bounds and CI is the nominal 95% two-sided interval. The last four columns give the mean absolute movement of each endpoint relative to the same trial's small-bank limit, in log-HR units. Conditional on the winner, the complement belongs to that winner throughout inference.
+
+```{r}
+allw <- reshape(change[,c("design","target","method","quantity","mean_abs")],timevar="quantity",idvar=c("design","target","method"),direction="wide")
+show <- merge(counts,allw,by=c("design","target","method"))
+show <- show[order(match(show$design,c("tie","close","separated")),match(show$target,c("selected","complement")),match(show$method,methods)),]
+table_data <- function(v) data.frame(Design=v$design,Method=short[match(v$method,methods)],L=v$lower_n,U=v$upper_n,CI=v$two_n,
+  "Abs L"=g(v$mean_abs.lower_95),"Abs U"=g(v$mean_abs.upper_95),"Abs CI L"=g(v$mean_abs.lower_95_two_sided),"Abs CI U"=g(v$mean_abs.upper_95_two_sided),check.names=FALSE)
+```
+
+**Selected subgroup**
+
+```{r}
+tab(table_data(subset(show,target=="selected")))
+```
+
+**Induced complement**
+
+```{r}
+tab(table_data(subset(show,target=="complement")))
+```
+
+One trial changes a scenario's observed coverage by 3.33 percentage points. At 95% population coverage the binomial Monte Carlo SE with 30 trials is about 4 percentage points. The paired files give the signed changes, their paired Monte Carlo SEs, and the underlying limits for review.
