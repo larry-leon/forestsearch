@@ -6,7 +6,7 @@ $$
  g_H=c_H-r_Hm(Y),\qquad \max_H g_H\ge0 .
 $$
 
-When the gate opens, positive clinical-effect ranking uses the native size-qualified family. Every stratum-constant prediction has zero contribution to $r_Hm$. The residual term is the within-stratum arm contrast of the subject-specific out-of-bag predictions, $r_H\{m(Y)-\bar m_{s(i)}(Y)\}$.
+When the gate opens, clinical ranking includes every native size-qualified candidate meeting the nonnegative clinical floor. Every stratum-constant prediction has zero contribution to $r_Hm$. The residual term is the within-stratum arm contrast of the subject-specific out-of-bag predictions, $r_H\{m(Y)-\bar m_{s(i)}(Y)\}$.
 
 Stack all candidate rows in $R$, hold the design and forest seed fixed, and put $K=\operatorname{Cov}(Y,m(Y))$, $V_m=\operatorname{Var}(m(Y))$, $\Sigma=100I$. The exact joint second-moment identities are
 

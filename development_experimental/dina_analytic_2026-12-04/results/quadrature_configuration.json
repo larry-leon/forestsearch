@@ -1,0 +1,57 @@
+{
+  "worker_limit": 12,
+  "linear_algebra_threads": 1,
+  "scrambles": 8,
+  "levels": {
+    "coarse": {
+      "outer_power": 12,
+      "inner_power": 8
+    },
+    "outer_check": {
+      "outer_power": 14,
+      "inner_power": 8
+    },
+    "inner_check": {
+      "outer_power": 14,
+      "inner_power": 10
+    },
+    "outer16": {
+      "outer_power": 16,
+      "inner_power": 10
+    },
+    "fine": {
+      "outer_power": 17,
+      "inner_power": 10
+    }
+  },
+  "python_numpy": "1.26.4",
+  "scipy": "1.11.4",
+  "pandas": "2.1.4",
+  "family": "22 native ordered rule rows. Seven memberships used for reporting after selection.",
+  "conditioning": "Allocation, baseline and realized cross-fitting folds from native replicate 1 at each k.",
+  "covariance": "Exact conditional seven-coordinate Gaussian operator; known balanced stratum MD covariance.",
+  "limits": "Ideal Gaussian multiplier MR and IJ; compare separately with native finite-bank empirical results.",
+  "probabilities": "Selection and availability over all states. Target quantities conditional on a valid result.",
+  "mixture": {
+    "nominal_weight": 0.8,
+    "tilted_weight": 0.2,
+    "tilted_node_fraction": 0.25,
+    "shift": "Minimum-norm Gaussian coordinate shift setting all four clinical MD means to zero.",
+    "weighting": "Averaged mixture importance ratios, normalized target-specific pooled numerator/denominator."
+  },
+  "seeds": {
+    "outer": "1011709 + 3091*scramble + 127*(k+1) + 11*component",
+    "inner": "510079 + 1861*scramble + 157*(k+1) + bitmask_of_qualified_native_rows"
+  },
+  "sources_sha256": {
+    "development_experimental/dina_analytic_2026-12-04/inputs/covariance.csv": "8806b55980676b519dbd16bfaa31827272abe5c13bfa5b7ea2f70b6e6afe5a0a",
+    "development_experimental/dina_analytic_2026-12-04/inputs/design.csv": "532392d62454dc89469dae0bf92b5b11368eb76f960d2c9680c0072416b0d97b",
+    "development_experimental/dina_analytic_2026-12-04/inputs/family.csv": "bce9e1063295600d2c059c6cbeb0fabc4048262a73b18771d8ec448f0c6bcc08",
+    "development_experimental/dina_analytic_2026-12-04/inputs/means.csv": "a534b12dfd187188625f28e022afe772cca2700ef1a2245c7c19429cdf068ecd",
+    "development_experimental/dina_analytic_2026-12-04/gaussian_moments.py": "6be0f07b1271df45d7f776ce402cd8ce7794ccbe756ff6a83c80f2746b6e0753",
+    "development_experimental/dina_analytic_2026-12-04/region_moments.cpp": "2e31877e331a63265f47cb345b500b5348765848266565a2a78c541f5c49b948",
+    "development_experimental/dina_analytic_2026-12-04/operating_characteristics.py": "ae08094de140229bfbf1dcaac4fad9a51dd0d46739d9494a8bfb2a952df6e19f",
+    "development_experimental/dina_analytic_2026-12-04/read_empirical.R": "a162fc370f7cd00d1f8f01bc25a6af8dd01cd4d5e179854ec1047cd23d16bf62",
+    "development_experimental/learner_table1_2026-12-03/results/production_records.rds": "37a7bdcce5496775849bbdc0b2e5091477196da68c5c5f84a82b1d874a072ea9"
+  }
+}
