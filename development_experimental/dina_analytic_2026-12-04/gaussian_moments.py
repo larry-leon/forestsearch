@@ -23,7 +23,10 @@ def _kernel():
     order = ndpointer(dtype=np.int32, flags="C_CONTIGUOUS")
     function.argtypes = [ctypes.c_int] * 4 + [array] * 4 + [order] + [array] * 3
     function.restype = None
-    return function, directory
+    first_only = loaded.dina_region_first
+    first_only.argtypes = function.argtypes[:-1]
+    first_only.restype = None
+    return function, directory, first_only
 
 
 def _integration_basis(lines):
@@ -103,7 +106,7 @@ class GaussianReplay:
             h[mu[np.arange(len(h)), h] < self.floor] = -1
         return h
 
-    def winning_moments(self, rank_mean):
+    def winning_moments(self, rank_mean, include_second=True):
         """Return unnormalized region probabilities and first/second projected moments.
 
         The final region is no winner. Its moments are zero for unrestricted maxima.
@@ -116,24 +119,32 @@ class GaussianReplay:
         if not self.groups or not d:
             p = np.zeros((n, self.groups + 1))
             p[np.arange(n), h] = 1
-            return (p, np.zeros((n, self.groups + 1, d)), np.zeros((n, self.groups + 1, d, d)))
+            second = np.zeros((n, self.groups + 1, d, d)) if include_second else None
+            return p, np.zeros((n, self.groups + 1, d)), second
         means = mu if self.floor is None else np.column_stack((mu, np.full(n, self.floor)))
         p = np.zeros((n, self.lines))
         m = np.zeros((n, self.lines, d))
-        q = np.zeros((n, self.lines, d, d))
-        _kernel()[0](n, self.lines, d, len(self.nodes), np.ascontiguousarray(means),
-                     self.offsets, self.nodes, self.slopes, self.order, p, m, q)
+        args = (n, self.lines, d, len(self.nodes), np.ascontiguousarray(means),
+                self.offsets, self.nodes, self.slopes, self.order, p, m)
+        q = None
+        if include_second:
+            q = np.zeros((n, self.lines, d, d))
+            _kernel()[0](*args, q)
+        else:
+            _kernel()[2](*args)
         p /= len(self.nodes)
         m /= len(self.nodes)
-        q /= len(self.nodes)
         # The total moments of all regions are exactly 0 and I. Use these
         # identities as control variates in the predetermined observed region.
         m[np.arange(n), h] -= m.sum(axis=1)
-        q[np.arange(n), h] += np.eye(d) - q.sum(axis=1)
+        if include_second:
+            q /= len(self.nodes)
+            q[np.arange(n), h] += np.eye(d) - q.sum(axis=1)
         if self.floor is None:
             p = np.pad(p, ((0, 0), (0, 1)))
             m = np.pad(m, ((0, 0), (0, 1), (0, 0)))
-            q = np.pad(q, ((0, 0), (0, 1), (0, 0), (0, 0)))
+            if include_second:
+                q = np.pad(q, ((0, 0), (0, 1), (0, 0), (0, 0)))
         return p, m, q
 
     def evaluate(self, rank_mean, target_mean=None, observed=None, target_load=None, moments=None):

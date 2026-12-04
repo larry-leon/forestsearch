@@ -6,7 +6,8 @@
 #include <limits>
 #include <vector>
 
-extern "C" void dina_region_moments(int states, int lines, int dimension, int nodes,
+template<bool include_second>
+static void integrate_regions(int states, int lines, int dimension, int nodes,
         const double *means, const double *offsets, const double *points,
         const double *slopes, const int *order, double *probs, double *first, double *second) {
     const double inf = std::numeric_limits<double>::infinity();
@@ -17,8 +18,9 @@ extern "C" void dina_region_moments(int states, int lines, int dimension, int no
     std::vector<int> hull(lines);
     for (int b = 0; b < nodes; ++b) {
         const double *y = points + b * axis;
-        for (int i = 0; i < axis; ++i)
-            for (int j = 0; j < axis; ++j) outer[i * axis + j] = y[i] * y[j];
+        if (include_second)
+            for (int i = 0; i < axis; ++i)
+                for (int j = 0; j < axis; ++j) outer[i * axis + j] = y[i] * y[j];
         for (int n = 0; n < states; ++n) {
             for (int g = 0; g < lines; ++g)
                 intercept[g] = means[n * lines + g] + offsets[b * lines + g];
@@ -62,21 +64,38 @@ extern "C" void dina_region_moments(int states, int lines, int dimension, int no
                 int g = n * lines + hull[s];
                 probs[g] += p;
                 double *m = first + g * dimension;
-                double *q = second + g * dimension * dimension;
+                double *q = include_second ? second + g * dimension * dimension : nullptr;
                 m[axis] += mt;
-                q[axis * dimension + axis] += vt;
+                if (include_second) q[axis * dimension + axis] += vt;
                 for (int i = 0; i < axis; ++i) {
                     m[i] += p * y[i];
-                    q[i * dimension + axis] += mt * y[i];
-                    for (int j = 0; j < axis; ++j)
-                        q[i * dimension + j] += p * outer[i * axis + j];
+                    if (include_second) {
+                        q[i * dimension + axis] += mt * y[i];
+                        for (int j = 0; j < axis; ++j)
+                            q[i * dimension + j] += p * outer[i * axis + j];
+                    }
                 }
                 left_tail = right_tail; left_pdf = right_pdf; left_xpdf = right_xpdf;
             }
         }
     }
+    if (!include_second) return;
     for (int g = 0; g < states * lines; ++g) {
         double *q = second + g * dimension * dimension;
         for (int i = 0; i < axis; ++i) q[axis * dimension + i] = q[i * dimension + axis];
     }
+}
+
+extern "C" void dina_region_moments(int states, int lines, int dimension, int nodes,
+        const double *means, const double *offsets, const double *points,
+        const double *slopes, const int *order, double *probs, double *first, double *second) {
+    integrate_regions<true>(states, lines, dimension, nodes, means, offsets, points,
+                            slopes, order, probs, first, second);
+}
+
+extern "C" void dina_region_first(int states, int lines, int dimension, int nodes,
+        const double *means, const double *offsets, const double *points,
+        const double *slopes, const int *order, double *probs, double *first) {
+    integrate_regions<false>(states, lines, dimension, nodes, means, offsets, points,
+                             slopes, order, probs, first, nullptr);
 }
