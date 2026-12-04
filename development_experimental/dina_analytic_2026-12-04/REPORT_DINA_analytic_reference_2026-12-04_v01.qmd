@@ -1,0 +1,255 @@
+---
+title: "DINA selection, bias and lower-bound coverage"
+subtitle: "A conditional Gaussian reference for the four-stratum experiment"
+date: 2026-12-04
+format:
+  pdf:
+    pdf-engine: pdflatex
+    latex-auto-install: false
+    documentclass: article
+    papersize: letter
+    fontsize: 10pt
+    geometry: margin=0.82in
+execute:
+  enabled: false
+---
+
+## DINA selected subgroup
+
+Each gap pairs a **conditional Gaussian reference** (Ref.) with the **10,000 fitted DINA trials** (Trial). The reference uses the treatment assignment and folds from that gap’s first trial, specified clinical covariance, and ideal Gaussian multiplier moments. The trial analyses estimate clinical influences and use finite banks. All estimates and distances are on the treated-minus-control mean-difference (MD) scale.
+
+| Quantity | Ref. $-1$ | Trial $-1$ | Ref. $0$ | Trial $0$ | Ref. $+1$ | Trial $+1$ |
+|:-------------------------------------|----------:|----------:|----------:|----------:|----------:|----------:|
+| *Selection probability (%)* |  |  |  |  |  |  |
+| $g_1$ (60 subjects) | 15.2 | 15.1 | 47.9 | 48.6 | 82.4 | 82.7 |
+| $g_2$ (100 subjects) | 47.6 | 48.4 | 36.0 | 35.4 | 9.7 | 9.6 |
+| Other selected subgroup | 37.2 | 36.5 | 16.0 | 15.9 | 7.8 | 7.7 |
+| No subgroup | 0.0 | 0.0 | 0.1 | 0.1 | 0.0 | 0.0 |
+| Mean selected size | 87.0 | 87.2 | 84.0 | 83.5 | 66.9 | 67.1 |
+| *Bias (MD)* |  |  |  |  |  |  |
+| Unadjusted | 1.1 | 1.1 | 1.5 | 1.5 | 0.87 | 0.83 |
+| Two-term MR | 0.15 | 0.12 | 0.33 | 0.28 | 0.011 | -0.062 |
+| *Lower-bound coverage (%)* |  |  |  |  |  |  |
+| Unadjusted | 89.3 | 89.2 | 88.2 | 88.8 | 91.0 | 91.8 |
+| MR-IJ normal | 99.8 | 99.8 | 99.8 | 99.8 | 99.9 | 99.8 |
+| *Distance below unadjusted estimate (MD)* |  |  |  |  |  |  |
+| Unadjusted | 3.6 | 3.6 | 3.8 | 3.8 | 4.1 | 4.2 |
+| MR-IJ normal | 7.1 | 7.2 | 7.2 | 7.3 | 7.7 | 7.8 |
+
+When $g_1$ and $g_2$ both have MD 4 ($k=0$), the unadjusted biases were 1.5 in the reference and 1.5 in the trials. Two-term MR reduced them to 0.33 and 0.28. The normal MR-IJ lower bound covered 99.8% and 99.8%, respectively, against a nominal 95%.
+
+\newpage
+
+## Design, estimands and availability
+
+There were 0, 14 and 1 DINA nonselections in the three trial columns, with no analysis errors. The selection denominator is 10,000 at each gap. Selected size, bias, coverage and distance use 10,000, 9,986 and 9,999 trials, respectively. An entry rounded to 0.0% can represent a positive probability.
+
+In baseline order $(1,1),(1,0),(0,1),(0,0)$, the four fixed stratum sizes are 20, 40, 80 and 260. Half of each stratum receives treatment. With $\tau=\sqrt8$, the effects are $8,\;2+1.5\tau\max(k,0),\;3+1.25\tau\max(-k,0),\;1$. The independent responses have mean $A_i\gamma_s$ and variance 100. The simulation refits DINA in every trial. The reference integrates new outcomes on one campaign assignment and fold pattern per gap. These are conditional comparisons, and a difference can reflect both the conditioning and the covariance or bank convention.
+
+Observed selection uses the 60-subject inclusive boundary, native Gaussian DINA discovery qualification, the zero MD floor and maximal clinical ranking. $g_1$ means $X_1=1$ and $g_2$ means $X_2=1$. Each returned membership $H$ is evaluated against its own stratum-weighted $\beta_H$. Bias is estimate minus truth. Lower coverage is $P(L\le\beta_H\mid\mathrm{available})$. All four distance comparisons in the preceding simulation and both here use the unadjusted estimate minus the one-sided lower bound. The zero-winner state has an empty selected set and a 400-subject geometric complement. It contributes no selected-subgroup or induced-complement MR inference. A whole-cohort winner likewise has an empty clinical complement.
+
+| Probability or count | $k=-1$ | $k=0$ | $k=+1$ |
+|:------------------------------------------|----------:|----------:|----------:|
+| Analytic no-selection probability | 0.0000364 | 0.0013947 | 0.0001152 |
+| Analytic selected availability (normal slice) | 0.9999636 | 0.9986053 | 0.9998848 |
+| Analytic complement MR availability | 0.9999615 | 0.9985847 | 0.9998846 |
+| Trial selected MR valid | 10000 | 9986 | 9999 |
+| Trial complement MR valid | 10000 | 9986 | 9999 |
+
+Analytic denominators are probability masses. The output files also give actual numerical evaluation counts and per-method masses. The direct outer quadrature and the independent normal slice estimate those masses separately. Trial denominators count actual returns. Complement estimates and covered counts are available in the simulation bundle and the supporting files here.
+
+### Which intervals are available
+
+The specified-covariance reference supplies unadjusted and normal two-term MR-IJ lower bounds. A second integral evaluates the native fitted-HC3 unadjusted bound. Analytic calibrated ordinary still requires the child-selected, immediately parent-centered calibration-root law. Analytic calibrated IJ additionally requires the local second-moment/IJ calculation at each calibration parent. The completed simulation supplies results for both calibrated methods.
+
+\newpage
+
+## The joint discovery and clinical law
+
+### Conditional Gaussian DINA and clinical coefficients
+
+For each gap, fix the 400 subjects' covariates, treatment assignments and two validation folds to replicate 1 of the completed campaign at that gap. The DINA fitting seeds in gap order were 1000011, 1000021 and 1000031. Each result below integrates over fresh Gaussian outcomes conditional on its specified design. The 10,000-trial campaign at each gap also varied assignments and folds.
+
+Let $v_i=(1,X_{1i},X_{2i})^T$. For validation fold $I$ and training fold $J$, fit the native logistic model of $A$ on $v$ in $J$. Its predicted probabilities on $I$ are clipped to $[10^{-8},1-10^{-8}]$. The propensity is fixed once the design and folds are specified. The native Gaussian marginal outcome model in $J$ supplies the validation offset $V_I H_JY_J$, where $H_J=(V_J^T V_J)^{-1}V_J^T$. Set $Z_I=\operatorname{diag}(A_I-\hat p_I)V_I$. The Gaussian second-stage regression uses the residualized treatment design with no additional intercept. Its coefficient vector is
+
+$$
+ b_I=(Z_I^T Z_I)^{-1}Z_I^T\{Y_I-V_I H_JY_J\}.
+$$
+
+Average the two fold coefficients with equal weight. This gives a three-row linear map $L$ from the 400 outcomes to $b$. The formula retains the training outcomes' contributions through the fitted offset. It requires full-rank fold designs, verified for all three conditioning patterns. Define the four clinical stratum contrasts $d_s$ by assigning each subject in stratum $s$ weight $(2A_i-1)2/n_s$, with weight zero elsewhere. Stacking their four rows beneath $L$ gives $T$. With $\mu_i=A_i\gamma_s$ and independent errors of variance 100,
+
+$$
+ (b_0,b_1,b_2,d_{11},d_{10},d_{01},d_{00})^T = TY
+ \sim N_7(T\mu,100TT^T).
+$$
+
+The conditional coefficient means $(b_0,b_1,b_2)$ are $(0.9640,1.2683,5.6203)$, $(0.8340,2.2981,2.7430)$ and $(1.0042,5.1793,1.9608)$ for $k=-1,0,+1$. The conditional means of $d_s$ equal their specified stratum effects. Complete subject weights, means and covariance matrices are in `inputs/design.csv`, `inputs/means.csv` and `inputs/covariance.csv`.
+
+### Native DINA rule family
+
+The inclusive size floor of 60 retains 22 ordered rules covering seven distinct memberships. Eight rules describe the full cohort. The native enumeration searches single cuts first, then conjunctions on distinct variables. Right cuts include equality. For rule $H$, let $w_{Hs}=n_s 1(s\subset H)/n_H$. Discovery requires $\sum_s w_{Hs}v_s^Tb\ge0$. The observed winner is the first surviving rule attaining the highest clinical $\sum_s w_{Hs}d_s\ge0$. An empty admitted family yields no selection. The native MR family includes all observed discovery-qualified rules, including those with an observed negative clinical contrast. Each perturbation reapplies the clinical floor and ranking within that realized family. The complement follows the selected membership. A full-cohort selection has an empty complement. `inputs/family.csv` gives every rule in native order.
+
+The Gaussian DINA working design omits the $X_1X_2$ interaction present in the outcome-generating treatment effect. For example, at $k=0$ the working discovery mean in stratum $(1,1)$ is $0.8340+2.2981+2.7430=5.8751$, whereas the true clinical MD there is 8. Thresholding each discovery score at its clinical mean would give a different selection law.
+
+\newpage
+
+## Fitted clinical covariance and its unadjusted bound
+
+For a nonempty reporting set $H$, the native leverage-adjusted influence of subject $i$ in arm $a$ is
+
+$$
+ B_{iH}=1(i\in H)\,(2a-1)
+         \frac{Y_i-\bar Y_{Ha}}{n_{Ha}-1}.
+$$
+
+The denominator follows from arm leverage $1/n_{Ha}$. For sets $H,K$, the fitted covariance $\sum_i B_{iH}B_{iK}$ is the sum over arms and strata in their intersection of
+
+$$
+ \frac{SS_{sa}+n_{sa}(\bar Y_{sa}-\bar Y_{Ha})(\bar Y_{sa}-\bar Y_{Ka})}
+ {(n_{Ha}-1)(n_{Ka}-1)},
+ \qquad
+ SS_{sa}=\sum_{i\in(s,a)}(Y_i-\bar Y_{sa})^2.
+$$
+
+This covers overlapping rules and induced complements, including identical columns for duplicate memberships. Empty complements have missing coefficients and influences. The seven Gaussian coefficients determine the observed gates and ranking. The fitted clinical covariance also depends on cell means and within-cell sums of squares. Given the fixed design, the outcome weights are constant within each stratum, arm and fold cell. Its sample mean has variance $100/n$ and its independent within-cell sum of squares has distribution $100\chi^2_{n-1}$. Independent cells can therefore reproduce both the coefficients and the random fitted covariance for the same realized outcomes.
+
+For the unadjusted lower bound the wrapper uses $\widehat\beta-\Phi^{-1}(.95)\|B_H\|$. The six replicate-1 endpoints matched the archived values within $1.8\times10^{-14}$. Equal arm counts allow pooling four within-cell sums of squares in each stratum into $100\chi^2_{n_s-4}$. One common treatment-shift direction leaves arm residuals and fitted SEs unchanged. We integrate it analytically, then integrate the remaining 15 Gaussian and four chi-square coordinates with eight independent scrambles of $2^{17}$ Sobol nodes. The largest fitted coverage numerical SE was 0.0026 percentage points. The MR-IJ row on page one uses the specified clinical covariance.
+
+| Fitted unadjusted | Ref. $-1$ | Trial $-1$ | Ref. $0$ | Trial $0$ | Ref. $+1$ | Trial $+1$ |
+|:-------------------------------------|----------:|----------:|----------:|----------:|----------:|----------:|
+| *Selected* |  |  |  |  |  |  |
+| Coverage (%) | 89.6 | 89.2 | 88.7 | 88.8 | 91.1 | 91.8 |
+| Distance (MD) | 3.6 | 3.6 | 3.8 | 3.8 | 4.2 | 4.2 |
+| *Complement* |  |  |  |  |  |  |
+| Coverage (%) | 97.2 | 97.4 | 98.0 | 98.1 | 96.8 | 96.8 |
+| Distance (MD) | 1.9 | 1.9 | 1.9 | 1.9 | 1.8 | 1.8 |
+
+Here “Ref.” uses the fitted HC3 scale within each Gaussian outcome state. Conditional fitted-HC3 estimates, usable mass, integration uncertainty and resolution changes by target are in `results/fitted_ordinary.csv`.
+
+\newpage
+
+## Ideal multiplier corrections and centered IJ
+
+For one observed state, keep every ordered row of the realized discovery-qualified DINA family. Write the fitted clinical coefficients as $x_j$ and their perturbations as $D_j=a_j^T Z$ for a standard Gaussian vector $Z$. The supplied loadings reproduce the specified covariance with the same multiplier across all coordinates. The Gaussian integral applies to that specified law. The analytic operating-characteristic driver uses the known clinical covariance of the four stratum mean differences. The native trial analysis estimates its subject influences and uses finite banks.
+
+The observed winner $h$ is the first maximum of the admitted $x_j$. For replay, row $j$ wins if $x_j+D_j$ reaches the common clinical floor and dominates all other scores. The first row wins exact ties. The remaining region contains no winner. Optional unrestricted replay omits the floor. The full-family test includes all 22 ordered native rows, including exact duplicate memberships, a whole-population row and its empty complement. Each duplicate after its first identical qualifying row has zero winning mass. No membership-distance rule enters the calculation.
+
+For a reporting target with coefficient $y_j$ and perturbation $T_j=b_j^T Z$, let $U$ be the union of regions whose winner has a finite reporting coordinate and loading. The observed target at $h$ must also exist. For the subgroup use its clinical ranking coordinate. For the complement use the complement of that same winner, dropping a draw when its complement is unavailable. An absent observed winner or missing observed target yields unavailable MR and IJ. An empty complement can still leave the subgroup result available. The engine reports mass on $U$ and the unconditional no-winner mass separately.
+
+### Conditional correction and IJ
+
+For each winner region $R_j$ define
+
+$$
+ p_j=P(R_j),\qquad m_j=E[Z1_{R_j}],\qquad Q_j=E[ZZ^T1_{R_j}].
+$$
+
+Below, all sums run over target-usable identities. Write $p=\sum p_j$, $\bar z=\sum m_j/p$. The two corrections and MR point estimate are
+
+$$
+ B_s=\frac{\sum_j b_j^Tm_j}{p},\qquad
+ B_f=b_h^T\bar z,\qquad
+ \widehat\beta_{MR}=y_h-B_s-B_f.
+$$
+
+On usable draws the native residual is $r=B_s+B_f-(b_W+b_h)^TZ$, with zero conditional mean. The covariance of the multiplier with its negative is
+
+$$
+ C=\frac1p\sum_j Q_j(b_j+b_h)-\bar z(B_s+B_f).
+$$
+
+The squared norm $C^TC$ gives the infinite-bank raw two-term IJ variance. An orthonormal projection of subject multipliers onto the joint clinical loading space preserves this norm, since components perpendicular to that space are independent of all clinical perturbations. If the ranking loading span leaves an orthogonal target component $v_j$, the implementation integrates it exactly. Its addition to $C$ is $v_h+\sum p_jv_j/p$. This keeps target variance that cannot be reconstructed from ranking coordinates alone. With a stable, always-usable single winner, $C=2b_h$, so the IJ variance is **four times** the ordinary influence variance. A singleton with an active floor conditions on passing it and can have a different variance.
+
+The native formulas appear in `R/fs_mr_inference.R`, including `.fs_mr_ij_var()` and `.fs_mr_se_from_ij()`. At finite bank size $B_U$, the package subtracts $n E_B[r^2\mid U]/B_U$ from its raw variance and falls back to positive raw IJ, then to the ordinary scale. For the ideal infinite bank this subtraction vanishes at fixed subject count and positive usable mass. The analytic engine returns the square root of the ideal IJ variance, with ordinary fallback at zero. A numerical integration-node count has no role in the finite-bank correction.
+
+\newpage
+
+## Integration and numerical checks
+
+The engine maps the inequalities to an orthonormal basis for their span. For unrestricted ranking, subtracting one common loading from all ranking scores reduces the dimension further, while each reporting loading retains that component. Conditional on all but one independent normal coordinate $t$, each score is affine in $t$. The upper envelope partitions the real line into winner intervals. A final constant line implements the common floor and loses ties to candidate lines. Every interval $(l,u)$ contributes the exact standard-normal integrals
+
+$$
+ P=\Phi(u)-\Phi(l),\qquad M=\phi(l)-\phi(u),\qquad
+ S=P+l\phi(l)-u\phi(u).
+$$
+
+These integrate $1,t,t^2$ with respect to Gaussian probability. The remaining coordinates use reproducible scrambled Sobol nodes. Their cross products with $P,M,S$ provide all raw projected moments. The exact sum identities $\sum m_j=0$ and $\sum Q_j=I$, including the no-winner region, act as control variates in the predetermined observed region. Rank-zero and rank-one inequalities yield direct deterministic calculations. The rank tolerance is matrix dimension times floating-point machine epsilon times the largest singular value. Ordered duplicate rows remain available for selection and reporting.
+
+For the outer law, an independent check conditions on $T=(2A-1)^T\varepsilon/(10\sqrt{400})\sim N(0,1)$. Every clinical contrast increases by $T$, so its rank remains fixed along this direction. Each discovery affine score has positive slope on the three conditioning designs. Row $j$ enters when $T$ exceeds both its discovery and clinical thresholds. In descending clinical order its winning interval ends at the earliest entry of any higher-ranked row. Normal interval probabilities and first moments give selection, mean size, unadjusted bias, coverage and distance. The remaining six coordinates use eight independent scrambles of $2^{16}$ Sobol points. These are the selected-target estimates on page one wherever this slice applies.
+
+For the MR rows, the direct outer quadrature uses a mixture of the original Gaussian law and a Gaussian shifted toward zero clinical contrasts. The mixture likelihood ratio restores the specified sampling law and improves evaluation of rare nonselection. Both MR corrections and the IJ use conditional Gaussian winning moments in each outer state’s discovery-qualified family. The same nodes for a region serve its subgroup and complement.
+
+The finest MR calculation used 8 independent scrambles with 131,072 original and 32,768 shifted outer nodes per scramble and 1,024 nodes for the remaining inner coordinates. For selected subgroups averaged over winners, the final outer refinement changed MR bias by up to approximately 0.0003 MD and the largest change in MR-IJ coverage was 0.001 percentage points. The largest selected MR-IJ coverage numerical SE was approximately 0.0022 percentage points. Refining the inner layer from 256 to 1,024 changed mean selected MR-IJ distance by at most 0.012 MD. Rare individual winners have larger numerical uncertainty. The results report their numerical errors separately from trial Monte Carlo errors.
+
+The 72 Gaussian moment comparisons passed. The two-candidate unrestricted benchmark matched to $4.5\times10^{-16}$ and the stable-selection IJ variance was exactly four times ordinary variance. At one full-family state the largest discrepancy from independent direct four-dimensional integration fell from 0.02283 to 0.00113 between 256 and 4,096 nodes per scramble. These validate the moment computation at the checked states. The per-gap outer comparisons are in `results/selection_crosscheck.csv` and `results/comparison.csv`.
+
+\newpage
+
+## Induced complements and checks against native DINA
+
+| Quantity | Ref. $-1$ | Trial $-1$ | Ref. $0$ | Trial $0$ | Ref. $+1$ | Trial $+1$ |
+|:-------------------------------------|----------:|----------:|----------:|----------:|----------:|----------:|
+| *Bias (MD)* |  |  |  |  |  |  |
+| Unadjusted | -0.26 | -0.27 | -0.42 | -0.40 | -0.22 | -0.21 |
+| MR | -0.011 | -0.024 | -0.066 | -0.033 | 0.025 | 0.036 |
+| *Lower-bound coverage (%)* |  |  |  |  |  |  |
+| Unadjusted | 97.1 | 97.4 | 98.0 | 98.1 | 96.7 | 96.8 |
+| MR-IJ normal | 99.8 | 99.7 | 99.8 | 99.9 | 99.8 | 99.8 |
+| *Distance below unadjusted estimate (MD)* |  |  |  |  |  |  |
+| Unadjusted | 1.9 | 1.9 | 1.9 | 1.9 | 1.8 | 1.8 |
+| MR-IJ normal | 3.3 | 3.3 | 3.1 | 3.1 | 3.2 | 3.2 |
+
+The complement is induced by the subgroup winner. Complement truth and limits use the complement’s own subjects. Each comparison above uses available nonempty complements; `results/comparison.csv` also conditions on each observed membership and records nonselection separately.
+
+On all three original replicate-1 outcomes, the linear map recovered native DINA coefficients within $1.1\times10^{-14}$. Six deterministic response probes on the same designs agreed within $3.4\times10^{-15}$. Candidate order, discovery membership and selected subject identity matched the native analysis. The selected sizes were 80, 60 and 60, respectively, and the clinical estimates also matched the saved campaign records. For each gap, the 1,296 finite entries of the subgroup-and-complement influence Gram matrix agreed with native subject-level calculations within $2.7\times10^{-15}$. The empty-complement entries reproduced the native missingness pattern.
+
+An additional response probe retained 17 discovery-qualified rules, including three with negative clinical MD. The observed clinical gate admitted 14 and selected the 100-subject subgroup. A second probe closed the discovery gate completely and returned no subgroup. These probes use prescribed responses on the same fixed design. Results are in `results/operator_checks.csv` and `results/operator_gate_checks.csv`.
+
+\newpage
+
+## GRF discovery in the same design
+
+Let $v_i=2A_i-1$. On the adverse continuous path the native causal forest receives $U_i=-Y_i$ and the known propensity $1/2$. If $m_i$ is its out-of-bag outcome regression on the original $Y$ scale, subtracting the two native policy action scores gives $2v_i(Y_i-m_i)$. The fitted CATE cancels algebraically. For a size-qualified candidate $H$, define the row $r_{Hi}=2v_i1(i\in H)/n_H$. Exact balance gives the clinical contrast $c_H=r_HY$. The discovery score and the global gate are
+
+$$
+ g_H=c_H-r_Hm(Y),\qquad \max_H g_H\ge0 .
+$$
+
+When the gate opens, clinical ranking includes every native size-qualified candidate meeting the nonnegative clinical floor. Every stratum-constant prediction has zero contribution to $r_Hm$. The residual term is the within-stratum arm contrast of the subject-specific out-of-bag predictions, $r_H\{m(Y)-\bar m_{s(i)}(Y)\}$.
+
+Stack all candidate rows in $R$, hold the design and forest seed fixed, and put $K=\operatorname{Cov}(Y,m(Y))$, $V_m=\operatorname{Var}(m(Y))$, $\Sigma=100I$. The exact joint second-moment identities are
+
+$$
+ E g=R(\mu-E m),\quad
+ \operatorname{Cov}(c,g)=R(\Sigma-K)R^T,\quad
+ \operatorname{Var}(g)=R(\Sigma-K-K^T+V_m)R^T .
+$$
+
+For a realized collection of honest tree partitions the prediction is $m=M(Y)Y$, with the out-of-bag forest weight matrix $M$. On a partition-selection region, $R(I-M)Y$ is linear, but $Y$ restricted to that region has a truncated law. A single observed kernel cannot supply the unconditional joint gate law. In particular, $K$, $V_m$ and the probability of crossing a zero gate depend on the adaptive outcome-regression forest across outcomes.
+
+On the original $k=0$, replicate-1 design, the identity reproduced all eight native GRF rule scores within $8.9\times10^{-16}$. For $g_1$, clinical MD was 4.0822, the out-of-bag term was $-0.1537$, and discovery was 4.2359. A deterministic response perturbation with zero total in every stratum/arm/fold cell preserved the seven DINA and clinical coefficients within $4.5\times10^{-16}$. With the same forest seed, the largest entrywise change in the kernel was 0.00465 and the largest change in a discovery score was 0.00574. The two responses both opened the gate. This tests the score decomposition, while the **joint law of the adaptive out-of-bag remainder**, or an error bound valid near the global threshold, is still needed for GRF operating characteristics. Supporting files are `check_grf_gate.R` and `results/grf_gate_fixture.csv`.
+
+\newpage
+
+## Reproduction and review files
+
+The study directory is `development_experimental/dina_analytic_2026-12-04`. Use this checkout on `experimental/mr-development`. The native learner CI integration is at `dac424ea` and the 30,000 paired-trial result is at `e2df918c`. The analytic operators and checks are at `5566b2d8`, and the gap-specific integrations are at `f9324623`. The simulation report and the full-precision packed trial records are in `development_experimental/learner_table1_2026-12-03/`. The result rows for both learners are preserved there.
+
+```bash
+s=development_experimental/dina_analytic_2026-12-04
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+export _R_CHECK_LIMIT_CORES_=TRUE PYTHONDONTWRITEBYTECODE=1
+Rscript --vanilla "$s/operator.R"
+Rscript --vanilla "$s/check_grf_gate.R"
+python3 "$s/check_moments.py"
+python3 "$s/check_rule_rows.py"
+python3 "$s/check_selection_slice.py"
+python3 "$s/fitted_ordinary.py"
+nice -n 15 python3 "$s/operating_characteristics.py" --workers 10
+python3 "$s/build_report.py"
+(cd "$s" && quarto render REPORT_DINA_analytic_reference_2026-12-04_v01.qmd)
+```
+
+The Gaussian code uses NumPy, SciPy, pandas and a local C++ compiler. The small native checks use R and the existing forestsearch, grf and policytree packages. Integration runs at trial-independent quadrature nodes, without native learner refits at those nodes. The full-precision rows for page one are in `results/reported_reference.csv`. `results/integration_scrambles.csv` and `results/integration_resolution.csv` retain the separate numerical integrations. `results/empirical_by_winner.csv` and `results/comparison.csv` give the fitted-trial comparisons and target-specific denominators. `inputs/` contains the conditioning designs, 22-rule map, means and joint covariance. The independent checks retain their measured errors in `results/`.
+
+The next extension is the ordinary-studentized calibration-root integral conditional on each parent’s realized family and child-selected identity. A fitted-MR comparison additionally needs the verified random HC3 cross-products jointly with selection, and native finite-bank terms for a finite-bank comparison. The GRF gate requires the adaptive out-of-bag remainder described on the preceding page.
