@@ -30,6 +30,23 @@ analysis$intervals
 
 The integrated clinical path supports two fixed overlapping candidates, unscreened maximum fitted effect, and induced complements. The blocked arithmetic accepts arbitrary candidate counts and column-specific masks. Targeted tests include a three-candidate selection gate, differing usable sets, Cox robust variance and logistic HC3. A separate fixed-grid forest-search entry point now replays the closed-form consistency screen. Its supported settings, boundary differences, Cox/logistic tests and remaining requirements for S4, GRF and DINA are documented in the [identifier status](cox_mr_unequal_2026-12-03/IDENTIFIER_STATUS.md). See `mr_accelerated_calibration_2026-12-03/validate.R` and its saved results. Historical one-term and iterated investigations are inactive. The scalar two-term reference remains available for conformance.
 
+## Calibrated CIs for existing DINA and GRF analyses
+
+From the checkout root, load the package and source one file. An existing DINA or GRF `forestsearch` fit with Gaussian MR can be passed directly. The same entry point accepts trial data and the ordinary named `forestsearch()` arguments for either identifier.
+
+```r
+pkgload::load_all(".", quiet = TRUE)
+source("development_experimental/mr_exp_forestsearch_ci.R")
+result <- mr_exp_forestsearch_ci(fit)
+result$analysis$sg.harm
+lengths(result$members)
+result$intervals
+```
+
+The interval table is on the coefficient scale (e.g. log HR). Each row identifies the target, method, estimate, one- and two-sided 95% endpoints, two-sided availability and any reason. The two calibrated methods also report finite root counts. Use `result$subject_id[result$members$complement]` for the subjects outside the selected subgroup. The full native analysis, including optional native field output, is in `result$analysis`.
+
+On a new data call the wrapper enables Gaussian MR and the induced complement by default. Supply `mr_inference_args` as in the native API and `calibration = list(outer_draws = 500L, inner_draws = 500L, seed = 1L)` to control the new banks. On an eligible saved fit originally made without MR, supply a nonempty `mr_inference_args` list to request native MR explicitly. Saved MR fits use their original options. The integration calibrates the native MR estimator conditional on the realized learner family. Full discovery replay has its own entry points below. The [runnable examples](learner_ci_2026-12-03/examples.R) and [versioned report](learner_ci_2026-12-03/REPORT_DINA_GRF_native_CI_integration_2026-12-03_v01.qmd) cover support, numerical checks and deferrals.
+
 ## Learned-identifier replay
 
 The [v02 joint replay report](joint_replay_2026-12-03/REPORT_DINA_GRF_joint_replay_2026-12-03_v02.qmd) covers the Cox DINA and GRF extensions. The [v01 report](joint_replay_2026-12-03/REPORT_DINA_GRF_joint_replay_2026-12-03_v01.qmd) covers the initial joint engine and parametric Gaussian and binomial DINA fits.

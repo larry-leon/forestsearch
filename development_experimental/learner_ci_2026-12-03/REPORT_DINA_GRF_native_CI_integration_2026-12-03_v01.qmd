@@ -1,0 +1,117 @@
+---
+title: "Calibrated CIs for native DINA and GRF analyses"
+subtitle: "Analysis guide and focused validation | 3 December 2026 | Version 01"
+format:
+  pdf:
+    documentclass: article
+    pdf-engine: pdflatex
+    papersize: letter
+    fontsize: 10pt
+    geometry: margin=0.85in
+    latex-auto-install: false
+    include-in-header:
+      text: |
+        \AtBeginDocument{\raggedright}
+execute:
+  enabled: false
+---
+
+## Two new intervals for an existing MR estimate
+
+Use \texttt{mr\_exp\_forestsearch\_ci()} with a saved DINA or GRF analysis, or pass trial data and the usual named \texttt{forestsearch()} options. It returns the native analysis and a table with the original IJ, calibrated IJ and ordinary-studentized calibrated MR for the selected subgroup and its induced complement. The two new intervals use the same native two-term MR point estimate. Each method and target has its own endpoints, availability and reason.
+
+**What is calibrated.** Native learned-identifier MR conditions on the candidate family the learner supplied. For DINA this is the table returned after observed discovery qualification. The GRF frontier supplies its native candidate table after the global discovery gate opens. Native MR then perturbs the clinical effects, reapplies its admission and ranking rule, and recomputes both bias terms. The integration uses that same family and rule in both calibration layers. This distinction matters for survival GRF: an existing conditional MR estimate can receive calibrated limits even though replaying the entire survival learner, censoring adjustment and fitted RMST horizon remains unresolved.
+
+### Two fitted examples
+
+Both examples use the same 180 saved subjects. Cox DINA selected **age below 55** (92 selected, 88 in the complement) from seven native MR candidates. Survival GRF selected **meno at most 0 and grade at most 2** (59 selected, 121 in the complement) from 15 native MR candidates. All numbers below are **log hazard ratios**. Limits are two-sided 95% intervals.
+
+| Identifier and target | MR estimate | Original IJ | Calibrated IJ | Ordinary calibrated |
+|:---|---:|---:|---:|---:|
+| DINA subgroup | $-0.247$ | $[-1.04,\ 0.543]$ | $[-0.853,\ 0.708]$ | $[-0.950,\ 0.321]$ |
+| DINA complement | $-0.160$ | $[-1.24,\ 0.919]$ | $[-0.568,\ 0.247]$ | $[-0.596,\ 0.320]$ |
+| GRF subgroup | $0.332$ | $[-1.25,\ 1.91]$ | $[-0.667,\ 1.55]$ | $[-0.482,\ 1.37]$ |
+| GRF complement | $-0.235$ | $[-0.954,\ 0.484]$ | $[-0.590,\ 0.101]$ | $[-0.763,\ 0.216]$ |
+
+The examples used 128 observed, 96 outer and 80 inner draws. DINA had 98 usable observed draws and 73 finite outer roots for each method and target. GRF had 128 usable observed draws and 96 finite roots. These are single-data-set implementation checks. Coverage, bias across data sets and selection probabilities were outside the task.
+
+{{< pagebreak >}}
+
+## Run it from the forestsearch checkout
+
+The following reproduces the examples with the repository fixture. The saved-object call reuses the native selection, candidate table and recorded MR result. The data call uses the normal DINA or GRF analysis options, including cached learner inputs when supplied.
+
+~~~r
+pkgload::load_all(".", quiet = TRUE)
+source("development_experimental/mr_exp_forestsearch_ci.R")
+study <- "development_experimental/learner_ci_2026-12-03"
+source(file.path(study, "examples.R"))
+args <- learner_ci_examples()
+banks <- list(outer_draws = 96L, inner_draws = 80L, seed = 711L)
+
+# Existing Gaussian MR fit
+fit <- do.call(forestsearch::forestsearch,
+               c(args$grf, list(mr_inference = TRUE)))
+grf <- mr_exp_forestsearch_ci(fit, calibration = banks)
+
+# New data analysis with ordinary forestsearch arguments
+dina <- do.call(mr_exp_forestsearch_ci,
+                c(args$dina, list(calibration = banks)))
+dina$analysis$sg.harm
+lengths(dina$members)
+dina$subject_id[dina$members$complement]
+grf$intervals[, c("target", "method", "estimate", "lower_95_two_sided",
+                  "upper_95_two_sided", "usable_roots", "available", "reason")]
+~~~
+
+**Previously fitted without MR.** With a compatible effect-ranked saved fit, request native MR explicitly using \texttt{mr\_inference\_args = list(multiplier = "gaussian", draws = 128L, seed = 144L)}. The explicit request uses the retained family. A saved analysis that already contains MR retains its original options and point estimates. The returned field \texttt{native\_mr\_added} identifies a successful explicit addition. A newly requested Gaussian analysis can also reuse \texttt{dina\_res} or \texttt{grf\_res} through the ordinary native data call.
+
+**Controls and units.** For new data the wrapper enables MR, Gaussian multipliers and the complement unless the caller specifies another setting. It inherits the native learned-identifier draw count of 2,000 when omitted. New banks default to 500 outer and 500 inner draws with seed 1 on separate random-number substreams. Supplying \texttt{observed\_bank}, \texttt{star} and \texttt{inner} in \texttt{calibration} permits paired numerical checks. They are subject-by-draw matrices in native analysis order. Named rows must match the subject IDs. Inference assumes independent standard Gaussian entries. To inspect inner winners, set \texttt{keep\_winners = TRUE}.
+
+**Reading the output.** The full native fit, including its original effect-scale fields and optional field diagnostics, is in \texttt{analysis}. The combined table uses the working coefficient scale (log for ratios). \texttt{lower\_95} and \texttt{upper\_95} are separate one-sided 95% bounds. The columns ending in \texttt{two\_sided} form a two-sided 95% interval. \texttt{available} refers to that pair. A missing endpoint and its reason remain visible. \texttt{usable\_roots} counts finite outer roots for that target and method. \texttt{outer\_draws} gives the bank size.
+
+{{< pagebreak >}}
+
+## Which new intervals are available?
+
+| Native configuration or result | Calibrated IJ | Ordinary calibrated | Reason |
+|:----------------------|:----------|:----------|:----------------------------------|
+| Effect-ranked DINA or GRF frontier, Gaussian MR | Available | Available | Native clinical admission and ranking replay on the realized family, with the observed membership recovered at zero. |
+| DINA discovery ranking, GRF DR ranking, or GRF policy tree | Deferred | Deferred | The native MR guard rejects the objective. Identification and estimable unadjusted limits remain available. |
+| Poisson or Rademacher native MR | Deferred | Deferred | The observed multiplier law differs from the Gaussian calibration construction. |
+| No winner, missing family, or unverifiable saved bank | Deferred | Deferred | Both require the original selected target and a verifiable selection replay. |
+| Empty complement | Subgroup only | Subgroup only | Only the subgroup has a clinical reporting coordinate. |
+| Two-term IJ scale absent from a saved fit | Recoverable | Available | With a verified bank, the native two-term residual recovers IJ. The ordinary method uses the clinical influence norm. |
+| Zero finite roots for a method and target | Per target | Per target | Each method inverts its own finite root distribution. |
+
+**Identity and denominators.** For the native observed selection $h$, both methods invert roots around the same native estimate, $\hat\beta_h-\overline{D_{H^*}}-\overline{D_h}$. In each draw the candidate perturbations share one Gaussian multiplier per subject. Each target averages the two correction terms on its own usable set. The complement always belongs to the selected identity. Native family preprocessing, cut directions, floors, ranking settings, duplicate memberships and tie order are retained.
+
+At each outer parent, inner draws reselect again and center the child-selected coefficient at its immediate parent. Outer roots center the parent's two-term estimate at the observed coefficient for the parent-selected identity. Calibrated IJ uses the centered two-term residual, finite-bank variance subtraction and established raw-IJ/Wald fallbacks. Ordinary calibration divides the same numerator by the relevant clinical influence norm. Signed type-1 quantiles determine the four endpoint cutoffs. Full learner replay from joint-replay v02 remains a separate analysis with a different candidate-family perturbation.
+
+**Partial returns on fitted examples.** The DINA size-ranked fixture selected all 180 subjects. Both subgroup CIs were available. Its complement contained zero subjects, so both complement CIs carried a reason. A separate saved-record check removed the historical selected IJ scale. The verified native Gaussian bank still supplied the two-term residual, so the native IJ scale and calibrated bounds could be recovered. The input fit retained its original fields.
+
+{{< pagebreak >}}
+
+## Focused validation and reproducibility
+
+**Native agreement.** The primary examples were checked against independent, public \texttt{forestsearch()} calls with the same 128 Gaussian draws. All four native MR point estimates matched exactly. The original IJ endpoints agreed within $8.89\times10^{-16}$. Reconstructing both native bias terms, point estimates and IJ scales from subject influences gave a maximum discrepancy of $1.12\times10^{-16}$.
+
+**Calibration agreement.** A separate scalar implementation checked selection, target-specific usable inner counts, centered residuals, studentizers and all four endpoints. For each identifier, all 96 outer identities and 7,680 inner identities matched. The largest absolute difference in any calibrated endpoint was $1.34\times10^{-15}$. The largest IJ root difference was $9.15\times10^{-14}$. Both saved fits with MR, and both saved fits with MR added by request, reproduced their fresh analyses. Altering the original bank of a saved fit deferred both new methods and preserved its native intervals.
+
+| Additional fitted checks | What the records show |
+|:---|:---|
+| Binary and continuous DINA and GRF | Both new CIs were finite for both targets in all four fits. For binary DINA, 47/48 outer roots were usable for the subgroup and 45/48 for the complement. |
+| Count DINA and GRF | Both methods gave 48/48 finite roots for each target. This computational example used node count as a response and a positive exposure offset in the native clinical IRR fit. Across all six GLM fits, the largest MR or IJ discrepancy was $2.78\times10^{-16}$. |
+| Native options | The checks exercised Pareto ranking, a native Wald interval, a winner-floor IJ and an optional Poisson field CI. Original native results remained accessible. |
+| Unsupported identifiers | DINA discovery ranking, GRF DR ranking and GRF tree selection produced the same observed subgroup as direct native identification. Their unadjusted intervals remained available. |
+| Existing joint replay | The v02 full-discovery Cox example, including its sparse-bank check, reproduced five saved result files byte for byte after the observed-state helper was shared. |
+
+**Files and commands.** The review ZIP contains the analysis source, its calibration dependencies, the fixture, these scripts and the full-precision records. Use implementation commit \texttt{dac424ea} in this repository. It extends the validated \texttt{28c35ea9} checkpoint. From the repository root:
+
+~~~bash
+Rscript --vanilla development_experimental/learner_ci_2026-12-03/examples.R
+Rscript --vanilla development_experimental/learner_ci_2026-12-03/validate.R
+Rscript --vanilla development_experimental/learner_ci_2026-12-03/check_glm.R
+~~~
+
+The two primary comparison records are \texttt{results/intervals.csv} and \texttt{results/parity.csv} alongside this report. \texttt{results/configurations.csv} records the selected rules and membership counts. \texttt{results/glm\_checks.csv} records per-target GLM checks, and \texttt{results/glm\_saved\_ij.csv} records the recovered two-term IJ check. The wrapper lives in \texttt{development\_experimental/mr\_exp\_forestsearch\_ci.R}. Its native reference and calibration adapters are in the adjacent \texttt{mr\_exp/} directory. The existing package entry points are in \texttt{R/forestsearch\_main.R} and \texttt{R/fs\_mr\_inference.R}.
