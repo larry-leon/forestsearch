@@ -1,0 +1,160 @@
+---
+title: "Precision of the DINA or GRF interval chosen for reporting"
+subtitle: "Lower, upper and two-sided 95% inference on two fixed fitted analyses"
+date: "2026-12-04"
+format:
+  pdf:
+    documentclass: article
+    papersize: letter
+    pdf-engine: pdflatex
+    latex-auto-install: false
+    fontsize: 10pt
+    geometry: margin=0.8in
+    include-in-header:
+      text: |
+        \DeclareUnicodeCharacter{2212}{\ensuremath{-}}
+        \setlength{\emergencystretch}{2em}
+        \usepackage{fvextra}
+        \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,commandchars=\\\{\}}
+execute:
+  enabled: false
+---
+
+The interval an analyst requests now determines which endpoints must meet the numerical precision criteria and whether calibration proceeds beyond rung B. On the two saved fits, both learners required rung C for each of the three requests. Calibrated ordinary met the working criteria for every one-sided lower and upper bound. For a two-sided interval, only the GRF subgroup met the criteria at both endpoints. All reported intervals remained available.
+
+## Precision of the requested interval
+
+Each cell assesses the numerical repeatability of the indicated 95% interval at the reporting configuration. “Exceeded” means at least one required endpoint exceeded the SD or mean-change target. Ordinary and IJ refer to calibrated ordinary and calibrated IJ. Calibrated ordinary drives the bank-size decision.
+
+| Fit | Target | Calibration | Lower | Upper | Two-sided |
+|---|---|---|---|---|---|
+| DINA | Subgroup | Ordinary | Met | Met | Exceeded |
+| DINA | Subgroup | IJ | Exceeded | Exceeded | Exceeded |
+| DINA | Complement | Ordinary | Met | Met | Exceeded |
+| DINA | Complement | IJ | Met | Exceeded | Exceeded |
+| GRF | Subgroup | Ordinary | Met | Met | Met |
+| GRF | Subgroup | IJ | Met | Exceeded | Exceeded |
+| GRF | Complement | Ordinary | Met | Met | Exceeded |
+| GRF | Complement | IJ | Exceeded | Met | Exceeded |
+
+The fitted analyses used the same 400 subjects. Both identified the 60 subjects with $X_1=1$ and their induced complement of 340. The DINA candidate ledger has 21 rows and the GRF ledger has eight, each with six distinct memberships. The fitted ordinary SEs for the subgroup and complement are 2.664 and 1.034 mean-difference units. Their 5% working tolerances are therefore 0.1332 and 0.05168. Across the 48 diagnostic chains, every requested endpoint was finite; at rung C each target/method/endpoint had eight finite bounds and eight paired refinements.
+
+## Independent reporting results
+
+The bank-size decision used repetitions 1–8. Each request selected the same rung as the existing independent ninth chain, so the original reportable estimates and limits were reused unchanged. The reporting limits use the treated-minus-control mean-difference scale.
+
+\newpage
+
+## Reporting limits on the fixed data
+
+The two one-sided columns have 95% confidence level individually. The last column gives the endpoints of the two-sided 95% interval. A precision status attaches to the requested column. The subgroup/complement MR centers were 7.318/0.212 for DINA and 7.194/0.166 for GRF.
+
+| Fit | Target | Calibration | Lower 95% | Upper 95% | Two-sided 95% |
+|---|---|---|---|---|---|
+| DINA | Subgroup | Ordinary | 2.858 | 12.208 | [2.094, 12.936] |
+| DINA | Subgroup | IJ | 3.217 | 13.166 | [2.552, 14.241] |
+| DINA | Complement | Ordinary | -1.609 | 1.862 | [-1.967, 2.221] |
+| DINA | Complement | IJ | -1.657 | 1.878 | [-2.043, 2.240] |
+| GRF | Subgroup | Ordinary | 2.573 | 11.899 | [1.647, 12.818] |
+| GRF | Subgroup | IJ | 2.828 | 12.932 | [2.001, 14.397] |
+| GRF | Complement | Ordinary | -1.653 | 1.883 | [-1.977, 2.265] |
+| GRF | Complement | IJ | -1.733 | 1.921 | [-2.049, 2.274] |
+
+Both reporting chains had 3,999 finite calibration roots out of 4,000 for each target. DINA retained 9,999 of 10,000 observed draws, and GRF retained 9,998. The original GRF subgroup calibrated ordinary one-sided lower bound (2.573) fell below its eight diagnostic bounds (2.695–2.891). The reporting chain stayed in place. Eight diagnostic chains give only a rough description of how much the next reported bound can vary.
+
+## Endpoint evidence at rung C
+
+Each cell gives *SD / signed mean C-minus-B change*, both expressed as percentages of the fixed ordinary SE. The thresholds apply separately to the SD and the absolute change. Machine-readable records retain the individual endpoint values, unscaled SD, paired SE, ranges, denominators and statuses.
+
+### Calibrated ordinary
+
+| Fit | Target | Lower 95% | Upper 95% | Two-sided lower | Two-sided upper |
+|---|---|---|---|---|---|
+| DINA | Subgroup | 4.38 / -1.18 | 4.81 / -0.78 | 5.67 / -0.79 | 5.47 / +0.73 |
+| DINA | Complement | 4.16 / -2.05 | 4.77 / -0.08 | 6.42 / -0.59 | 5.30 / -0.22 |
+| GRF | Subgroup | 2.22 / -0.51 | 3.40 / +0.63 | 4.10 / -2.60 | 3.98 / +0.07 |
+| GRF | Complement | 4.75 / +1.49 | 4.27 / -1.54 | 5.88 / -0.80 | 3.53 / -5.77 |
+
+### Calibrated IJ
+
+| Fit | Target | Lower 95% | Upper 95% | Two-sided lower | Two-sided upper |
+|---|---|---|---|---|---|
+| DINA | Subgroup | 5.57 / -0.68 | 8.56 / -3.78 | 5.75 / +0.81 | 9.02 / -3.15 |
+| DINA | Complement | 3.78 / -2.54 | 5.39 / +0.55 | 5.98 / -1.52 | 7.03 / -0.44 |
+| GRF | Subgroup | 4.91 / +0.97 | 8.49 / -1.68 | 6.65 / +0.16 | 9.52 / -3.47 |
+| GRF | Complement | 7.95 / +2.47 | 3.64 / -2.31 | 8.24 / +0.52 | 3.43 / -7.52 |
+
+For the GRF complement, the calibrated ordinary two-sided upper limit had an SD of 3.53% of ordinary SE, but its mean change was −5.77% (−0.0596 mean-difference units, paired SE 0.0218). Its two-sided lower limit exceeded the SD target at 5.88%. The two-sided request therefore missed the goal at both ends for different reasons.
+
+\newpage
+
+## What determines the bank size
+
+`requested_interval` accepts `"lower"` (default), `"upper"`, and `"two-sided"`. The choices select `lower_95`, `upper_95`, or the pair `lower_95_two_sided` and `upper_95_two_sided`. Availability is determined from the required finite limits; zero is a valid bound. The native two-sided availability flag and target-specific unavailability reasons remain in the output.
+
+| Rung | Observed draws | Calibration parents | Shared inner draws |
+|---|---:|---:|---:|
+| A | 2,000 | 500 | 500 |
+| B | 5,000 | 1,000 | 5,000 |
+| C | 10,000 | 4,000 | 10,000 |
+
+For required endpoint $e$, let $L_{j,r,e}$ denote its value for diagnostic chain $j$ at rung $r$. With $r^-$ the preceding rung and $s_t$ the fitted target-specific ordinary influence norm, calculate
+
+$$
+s_{r,e}=\operatorname{SD}_{j=1}^{8}(L_{j,r,e}),\quad
+d_j=L_{j,r,e}-L_{j,r^-,e},\quad
+\bar d=\tfrac18\sum_{j=1}^8 d_j .
+$$
+
+The endpoint passes when eight values and eight pairing-matched differences are finite, $s_t$ is positive and finite, $s_{r,e}\leq 0.05s_t$, and $|\bar d|\leq 0.05s_t$. The sample SD estimates the numerical variability of *one* execution. The paired standard error of the mean change is $\operatorname{SD}(d_j)/\sqrt8$. For a two-sided request the helper evaluates the two ends independently, then requires both to pass. Joint interval counts use the repetition IDs on which all required endpoints are finite.
+
+At B, the fit stops only when its calibrated ordinary subgroup and complement both pass for the requested interval. Otherwise it advances to C. C is the ceiling: a finite interval is returned even when its precision target is unmet. Each fit's supporting calibrated IJ assessment has its own status. Every calibrated ordinary target exceeded at least one criterion at B for each request, so all six fit/request decisions selected C. Rung A has no preceding refinement.
+
+Only the endpoint assessment and refinement decision changed. The learner fit, native candidate ordering, clinical fits, subject order and influences stay fixed. Observed native MR and IJ refresh with each observed bank. The three Gaussian components occupy separate substreams; rungs share column prefixes and all parents in one chain share the same inner bank. Inference retains the two correction terms, centered two-term IJ, full-subject finite-bank subtraction and positive-count fallbacks. The ordinary influence norm, signed type-1 quantiles, child-selected immediate-parent centering, target-specific usable draws and induced complements are those of the native calibration. The observed zero-complement-count guard and optional pruning setting are unchanged. Ratio-effect analyses use the native working log scale.
+
+These empirical thresholds describe numerical variation on an individual fit. Precision estimated from eight chains is itself uncertain. This study supplies no new coverage estimates.
+
+## Reuse and verification
+
+The reassessment reconstructed 192 endpoint summaries from the individual records (two fits, three rungs, two targets, four methods and four fields). Comparing means, ranges, SDs, fixed ordinary SEs, paired changes, paired SEs, counts and statuses gave zero numerical discrepancy against an independent calculation from the same rows and a maximum absolute difference of $7.46\times10^{-14}$ against the original CSV summaries. All 50 original checkpoint keys and their local records were verified. All four numerical limits and the point estimates of both reporting chains matched their saved results to CSV precision.
+
+At preflight the 128-logical-CPU host had about 104 GiB of available RAM and one-minute load 90.3. The 88 active nice-5 R processes accounted for about 88 CPU equivalents. Independent saved-result and deterministic checks used one numerical-library thread per process. The review includes the analysis code, runnable example and compact source and output records. Report execution is disabled.
+
+\newpage
+
+## How to use the interface
+
+From the forestsearch checkout root, the following commands *reassess saved results*. They reconstruct decisions from the eight diagnostic chains per fit and rung and look up the matching independent reporting chain.
+
+```bash
+study=development_experimental/learner_ci_2026-12-03/application_precision_2026-12-04
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 BLIS_NUM_THREADS=1
+Rscript --vanilla "$study/example_requested_interval.R" DINA lower
+Rscript --vanilla "$study/example_requested_interval.R" GRF upper
+Rscript --vanilla "$study/example_requested_interval.R" GRF two-sided
+Rscript --vanilla "$study/assess_requested_intervals.R"
+```
+
+In R, `mr_exp_assess_interval(chains, "two-sided", final_intervals = reporting_rows)` provides the same read-only assessment. Supply rows for one fixed fit per fit label, with paired streams across rungs and rep 9 reserved for reporting. If the archive has no independent result at the selected rung, the helper reports that condition and leaves its final rows empty.
+
+The following R call *launches the precision workflow* for a fitted analysis. It uses numerical checkpoints where compatible. Set the shared worker budget to suit current capacity and use a separate checkpoint location for the new analysis.
+
+```r
+pkgload::load_all(".", quiet = TRUE)
+source("development_experimental/mr_exp_application_precision.R")
+x <- mr_exp_application_precision(fit, checkpoint_dir = "dev/scratch/my_precision",
+  workers = 8L, requested_interval = "two-sided")
+x$decisions
+x$endpoint_precision
+subset(x$final_intervals, method == "calibrated_ordinary",
+       c(target, lower_95_two_sided, upper_95_two_sided,
+         requested_available, requested_precision_status))
+```
+
+The public result retains the original fit, stream schedule, diagnostic intervals, reporting rung and full independent analysis. `endpoint_precision` identifies the endpoint by native field name; `interval_assessment` combines only the requested endpoints by target and method. `decisions` gives the configuration and reason. `requested_available` describes endpoint availability on the reporting chain and `requested_precision_status` describes the diagnostic result. The default remains the original lower-bound analysis. The combined `precision_status` also marks a missing requested reporting limit. For historical reproducibility, `precision` is the lower-bound summary; use the explicitly named endpoint and interval assessments for other requests.
+
+## Focused checks and provenance
+
+Two deterministic fits chose opposite B/C configurations for lower and upper requests. Both advanced to C for a two-sided request. A two-sided interval with six of eight jointly finite endpoints at B had only five complete paired differences; all eight intervals were available at C, but only six B-to-C pairs existed. An unavailable reporting limit kept its diagnostic status, and a reporting chain from another rung was excluded. Finite zero endpoints passed and missing pairs remained visible. A separate check used archived Cox log-hazard-ratio fields and working-scale ordinary SEs. On one cached continuous DINA fit, identical small banks (64 observed, 40 parents, 32 inner) reproduced all 40 native estimates/limits and the parent states exactly. The earlier complement-guard and kernel checks were reused. Run `Rscript --vanilla "$study/check_requested_interval.R"` for the focused checks.
+
+Original inference ran at commit `f151d50e`; `75a8f11a` added reproducible optional-field inference and companion endpoint summaries. The previous delivery commit was `2428e787`. Its QMD, PDF and ZIP were compared with their committed bytes in both Downloads directories. The ZIP's 37 files plus manifest passed their integrity check. This assessment preserves those records, the original checkpoint identities and the independently assigned reporting streams. The requested-interval implementation and validation script are recorded at commit `e36f5049`. Outputs are saved separately under `results/requested_interval_v01/`. The `original_chains.csv` file records the inference commit, original keys, sizes and streams. The `provenance.csv` file distinguishes original inference sources from the inputs and source hashes for this assessment. `endpoints.csv`, `intervals.csv`, `decisions.csv` and `reporting_intervals.csv` give the new numerical assessments and the matched reporting rows.
