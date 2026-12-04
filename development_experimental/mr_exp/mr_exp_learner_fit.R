@@ -67,6 +67,32 @@ mr_exp_learner_replay <- function(collected, observed_bank, star, inner, keep_wi
   if (!identical(as.integer(result$winner), as.integer(collected$winner))) {
     stop("Replay and collector disagree on the observed selection", call. = FALSE)
   }
+  result$availability <- mr_exp_learner_availability(result, fit)
   result$contribution_status <- collected$contribution_status
   result
+}
+
+# One row per reported method and target. A finite observed MR estimate can
+# coexist with zero finite calibration roots or missing simultaneous bounds.
+# The root count applies only to methods using a selected-target calibration
+# distribution. An observation with no winner has an empty availability table.
+mr_exp_learner_availability <- function(result, fit) {
+  limits <- result$intervals
+  availability <- data.frame(target = as.character(limits$target),
+                             method = as.character(limits$method))
+  for (field in c("lower_95", "upper_95", "lower_95_two_sided", "upper_95_two_sided")) {
+    availability[[field]] <- is.finite(limits[[field]])
+  }
+  availability$usable_roots <- rep(NA_integer_, nrow(availability))
+  availability$outer_draws <- rep(NROW(result$states), nrow(availability))
+  if (!nrow(availability)) return(availability)
+  ij <- list(selected = result$states$T_sub, complement = result$states$T_comp)
+  ordinary <- mr_exp_ordinary_roots(fit, result$states)
+  counts <- function(x) sum(is.finite(x))
+  for (target in names(ij)) {
+    same <- availability$target == target
+    availability$usable_roots[same & availability$method == "Nested MR calibrated IJ"] <- counts(ij[[target]])
+    availability$usable_roots[same & availability$method == "Ordinary robust-SE MR"] <- counts(ordinary[[target]])
+  }
+  availability
 }

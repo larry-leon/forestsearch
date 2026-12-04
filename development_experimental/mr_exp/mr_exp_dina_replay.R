@@ -192,21 +192,29 @@ mr_exp_dina_collect <- function(data, variables, spec, id.name, n.min, hr.thresh
   folds <- if (K==1L) list(train=list(all_ids), test=list(all_ids)) else
     native$.dina_make_folds(nrow(data), K, da$fit$seed)
   discovery <- NULL
-  contribution_status <- "Unavailable for Cox: cross-fitted nuisance, censoring and partial-likelihood case-weight derivatives required"
+  contribution_status <- "Unavailable for Cox: supported configuration requires cens_type='unknown' and two fixed folds"
+  derivative <- NULL
   if (family %in% c("gaussian", "binomial")) {
     derivative <- tryCatch(mr_exp_dina_glm_derivative(X, data[[spec$outcome.name]],
       data[[spec$treat.name]], family, folds, beta), error=identity)
-    if (inherits(derivative, "error")) {
-      contribution_status <- paste("Unavailable:", conditionMessage(derivative))
+  } else if (family == "cox" && K == 2L && identical(da$fit$cens_type, "unknown")) {
+    if (exists("mr_exp_dina_cox_derivative", mode="function")) {
+      derivative <- tryCatch(mr_exp_dina_cox_derivative(X, data[[spec$outcome.name]],
+        data[[status]], data[[spec$treat.name]], folds, beta), error=identity)
     } else {
-      # Each direction is the derivative of sign * (1, mean X_g) beta.
-      means <- vapply(candidates, function(ix) c(1, colMeans(X[ix, , drop=FALSE])),
-                      numeric(ncol(X)+1L))
-      psi <- sign*derivative %*% means
-      dimnames(psi) <- list(ids, names(value))
-      discovery <- list(value=value, Psi=psi)
-      contribution_status <- "Available: fixed-baseline, fixed-fold case-weight derivative"
+      contribution_status <- "Unavailable: source mr_exp_dina_cox_replay.R for fitted Cox contributions"
     }
+  }
+  if (inherits(derivative, "error")) {
+    contribution_status <- paste("Unavailable:", conditionMessage(derivative))
+  } else if (!is.null(derivative)) {
+    # Each direction is the derivative of sign * (1, mean X_g) beta.
+    means <- vapply(candidates, function(ix) c(1, colMeans(X[ix, , drop=FALSE])),
+                    numeric(ncol(X)+1L))
+    psi <- sign*derivative %*% means
+    dimnames(psi) <- list(ids, names(value))
+    discovery <- list(value=value, Psi=psi)
+    contribution_status <- "Available: fixed-baseline, fixed-fold case-weight derivative"
   }
   tab$id <- names(candidates)
   list(fit=fit, selector=selector, discovery_value=value, discovery=discovery,

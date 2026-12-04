@@ -179,13 +179,16 @@ mr_exp_calibration_bank <- function(fit, star, inner, ij=TRUE, block=32L,
 }
 
 # Frozen influences supply the robust scale for the child-selected coordinate.
-mr_exp_ordinary_quantiles <- function(fit, states, probs=c(.95,.05,.975,.025)) {
+mr_exp_ordinary_roots <- function(fit, states) {
   h <- states$selected_index
   scales <- sqrt(colSums(fit$Psi^2))
   groups <- length(fit$beta_sub)
-  roots <- list(selected=(states$mr_sub-fit$beta_sub[h])/scales[h],
-                complement=(states$mr_comp-fit$beta_comp[h])/scales[groups+h])
-  lapply(roots,function(x) setNames(vapply(probs,function(p)
+  list(selected=(states$mr_sub-fit$beta_sub[h])/scales[h],
+       complement=(states$mr_comp-fit$beta_comp[h])/scales[groups+h])
+}
+
+mr_exp_ordinary_quantiles <- function(fit, states, probs=c(.95,.05,.975,.025)) {
+  lapply(mr_exp_ordinary_roots(fit, states),function(x) setNames(vapply(probs,function(p)
     mr_exp_mr_calibration_quantile(x,p),numeric(1)),as.character(probs)))
 }
 
