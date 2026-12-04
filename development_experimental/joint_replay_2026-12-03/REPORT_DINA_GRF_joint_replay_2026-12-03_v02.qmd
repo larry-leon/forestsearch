@@ -1,0 +1,150 @@
+---
+title: "Joint MR replay for Cox DINA and the GRF frontier"
+subtitle: "Experimental implementation and focused validation | 3 December 2026 | Version 02"
+format:
+  pdf:
+    documentclass: article
+    pdf-engine: pdflatex
+    papersize: letter
+    geometry: margin=0.85in
+    fontsize: 10pt
+    latex-auto-install: false
+    include-in-header:
+      text: |
+        \DeclareUnicodeCharacter{2212}{\ensuremath{-}}
+        \AtBeginDocument{\raggedright}
+execute:
+  enabled: false
+---
+
+## What can now be run
+
+**Cox DINA.** The observed-data collector supplies subject-level discovery derivatives for one native configuration. It uses two fixed seeded folds, logistic treatment propensity, the native pooled logistic model for observed event status (\texttt{cens\_type="unknown"}), separate treatment-arm Cox nuisance fits and an offset Cox fit on each held-out fold. The clinical reporting scale is log hazard ratio. The numerical check perturbed every subject's case weight in every fitting stage. All candidate derivatives on two 180-subject fixtures agreed with independent weighted refits within $1.52\times10^{-8}$.
+
+**GRF.** For a balanced randomized trial with a known propensity of one half, the fitted treatment-effect forest cancels from the binary/continuous action-score contrast. A restricted two-level baseline design also permits an explicit derivative of the out-of-bag outcome regression. The implementation checks the fitted forest before enabling joint replay. General frontiers, estimated propensities, and survival GRF still require additional work. The observed collector remains available for those supported observed-data settings.
+
+### Fitted two-layer Cox example
+
+The first 180 subjects of the saved S4 fixture contributed baseline indicators for age at least 55 and progesterone receptor at least 50. Both discovery and clinical floors were HR 1. The depth-two DINA search retained 24 baseline rules, of which seven passed observed discovery. The native and zero-perturbation analyses chose rule 1, comprising 92 subjects, with 88 in its complement. Banks of 128 observed, 96 outer and 80 inner draws used independent standard Gaussian entries. Each subject's entry was shared across discovery and clinical coordinates within every draw.
+
+| Working-scale result | Selected subgroup | Induced complement |
+|:---|---:|---:|
+| Observed two-term MR estimate | −0.456 | −0.191 |
+| Usable observed draws | 111/128 | 111/128 |
+| Finite calibrated IJ roots | 84/96 | 84/96 |
+| Finite ordinary-calibrated roots | 84/96 | 84/96 |
+| Calibrated IJ, two-sided 95% limits | [−1.06, 0.0190] | [−0.705, 0.511] |
+| Ordinary robust-SE MR, two-sided 95% limits | [−1.12, −0.0272] | [−0.694, 0.404] |
+
+Of the 96 outer draws, 71 selected a different winner, including 61 that selected an originally rejected rule. Twelve had no winner. Scalar selection reproduced all outer and inner identities. At selected outer parents, 563 children had no winner and 4,569 chose originally rejected rules. One parent had different usable inner counts for the subgroup and complement.
+
+All four endpoint types were available for each target under naive, original normal MR–IJ, calibrated IJ and ordinary-calibrated MR. The full-family simultaneous and MR-shifted simultaneous methods lacked endpoints because the family includes whole-sample rules with missing complements. These are small-fixture implementation results. No selection probabilities, bias or coverage were estimated.
+
+{{< pagebreak >}}
+
+## Cox DINA construction
+
+Write $x=(1,X^\top)^\top$, let $w_i$ be a subject's case weight, and let $W_i$ denote treatment. For rule $g$, the native discovery estimate is $d_g=s\bar x_g^\top\hat\beta$, with the native harm sign $s$ (positive for the adverse Cox endpoint). Fix the observed baseline values, membership, $\bar x_g$, the fold assignments and the native tie convention. The required matrix entry is
+
+$$
+ D_{ig}=s\,\bar x_g^\top
+ \left.\frac{\partial\hat\beta(w)}{\partial w_i}\right|_{w=\mathbf 1}.
+$$
+
+Every subject retains its ID across the training and held-out roles in the two folds. The derivative is on the estimate scale, with inverse **summed** information built in. No extra factor of $1/n$ is applied.
+
+**Training nuisance fits.** Within each training fold estimate $e=P(W=1\mid X)$ and $p=P(\delta=1\mid X)$ by the native logistic models. The latter is the package's common event-status prediction for the two arms. For design row $x_i$, binary response $y_i$ and fitted mean $\mu_i$, the coefficient derivative row is $(y_i-\mu_i)x_i^\top I^{-1}$. Each arm's Efron Cox fit supplies its native held-out linear predictor $\eta_a$. Its derivative includes the fitted coefficients and the weighted training-center derivative. Native \texttt{nocenter} columns keep their zero reference.
+
+**Held-out fit.** With native $\epsilon=10^{-6}$, set $a=ep/(p+\epsilon)$, $\nu=a\eta_1+(1-a)\eta_0$ and $z=(W-a)x$. The offset Cox model fits coefficient $\beta$ on $z$ with offset $\nu$. The derivative of $a$ includes both $p\,de/(p+\epsilon)$ and $e\epsilon\,dp/(p+\epsilon)^2$. Although small, the second term is measurable. The nuisance perturbations change both the risk scores and the covariate entering the partial score.
+
+**Risk-set derivative.** For a tied death group $h$ of size $m_h$, let $q_{hri}$ be the normalized risk weight for subject $i$ at Efron step $r=0,\ldots,m_h-1$. It is proportional on the risk set to $\exp(\nu_i+z_i^\top\beta)[1-(r/m_h)1_{\{i\text{ dies at }h\}}]$. Put $\mu_{hr}=\sum_i q_{hri}z_i$, $K_i=\sum_{hr}q_{hri}(z_i-\mu_{hr})$, and $M_i=\delta_i-\sum_{hr}q_{hri}$. For a death at $h$, let $\bar\mu_h$ be the average over its Efron steps. The direct derivative of the weighted score is $\delta_i(z_i-\bar\mu_h)-K_i$, taking the death term as zero for a censored subject. The tie-group mean accounts for the changing average death weight. The observed information is $I=\sum_i z_iK_i^\top$. Multiplication by $I^{-1}$ transfers a score derivative to the coefficient scale.
+
+At fixed $\beta$, changes in held-out inputs add $\sum_i[M_i\,dz_i-K_i(d\nu_i+\beta^\top dz_i)]$ to the score. This passes each training subject's logistic and arm-Cox derivatives through the target fit. Average the two fold coefficient derivatives with weights $1/2$, then apply each fixed $\bar x_g$ and $s$. The same calculation supplies all candidates. Operational replay forms multiplier products of these columns and the clinical DFBETAs without refitting in any draw.
+
+**Support.** The subject multiplier analysis assumes independent subject records, with treatment, time and event status kept together. The local derivative requires interior, converged, full-rank nuisance fits, estimable finite Cox coefficients, nonsingular risk information, and locally positive case weights retaining the observed risk and tie sets. Native Cox time handling and arm-specific centering are retained. Other censoring options and fold counts have observed selection only. The earlier Gaussian and binomial DINA paths retain their v01 scope.
+
+{{< pagebreak >}}
+
+## Validation, availability and selection conventions
+
+**Independent weighted Cox fits.** Training folds used weighted logistic and treatment-arm Efron Cox refits. Held-out folds used weighted offset Efron Cox refits. It checks individual folds at unit weights before perturbing them. The primary fixture uses the recorded times and two indicators. A second computational fixture groups those times and uses grade as a numeric predictor, exercising tied deaths and movement of the arm-specific Cox prediction reference.
+
+| Fixture | Rules | Tied death times | Max. error at $h=10^{-3}$ | Max. error at $h=2.5\times10^{-4}$ |
+|:---|---:|---:|---:|---:|
+| Recorded times and indicators | 24 | 0 | $1.51\times10^{-8}$ | $1.48\times10^{-8}$ |
+| Grouped times and grade | 28 | 16 | $1.09\times10^{-8}$ | $6.39\times10^{-9}$ |
+
+Errors are absolute differences between the analytic and centered finite-difference derivatives, maximized over **every** subject and candidate. Both the independent unit-weight refits and the operational reconstruction agreed with the native fold propensity, event-status probability, both arm predictors, combining weight, offset and coefficient within $6.33\times10^{-15}$. Separate direction checks perturbed each of five stages in each fold and fixture. The largest discrepancy over 20 comparisons was $5.65\times10^{-8}$. The isolated censoring derivatives ranged in maximum component magnitude from $6.53\times10^{-8}$ to $2.89\times10^{-7}$ and agreed with refits within $1.43\times10^{-12}$.
+
+**Availability is method- and target-specific.** In the learned-identifier entry point, \texttt{status="ok"} records two finite observed MR estimates. The new \texttt{availability} table gives a finite-value flag for each one-sided endpoint and each endpoint of the two-sided interval for every method and target. It gives the actual finite IJ or ordinary root count and outer-bank denominator where that distribution is used. A missing count denotes an inapplicable selected-target root distribution. A no-winner observation returns an empty table. Per-parent usable inner counts remain available in \texttt{states}. In a deliberate sparse-bank diagnostic the observed centers were finite, but all 20 parents lacked usable calibration roots. The calibrated interval flags were false for both targets and both methods. The naive limits remained available.
+
+**Candidate families.** DINA retains the distinct, size-qualified cut rules in the native collector, before the candidate-specific discovery floor. Distinct rules may have identical membership. The GRF frontier retains its own size-qualified enumerated rows, uses the native unique cut grid, and excludes the full population. When its global discovery gate opens, clinical ranking can select a candidate that individually failed discovery. The separate fixed-grid forest-search collector already records identical memberships as \texttt{same\_membership}. No family was changed to impose a common deduplication rule. Optional near-duplicate pruning stays off.
+
+**Inference carried forward.** Both MR terms, the centered two-term IJ and its finite-bank subtraction and fallbacks remain in force. The child's selected identity determines the immediate-parent reference for its own reporting target. The complement follows that identity, with its own usable set and denominator. Both calibrated methods use the same MR numerator. Ordinary calibration uses the clinical influence norm. The signed inverse empirical CDF gives the type-1 quantiles. There is no additional calibration iteration.
+
+{{< pagebreak >}}
+
+## GRF discovery contributions on the supported design
+
+Let $U$ be the native benefit-coded outcome. For beneficial binary or continuous outcomes $U=Y$. For adverse binary outcomes $U=1-Y$, and for adverse continuous outcomes $U=-Y$. The native discovery quantity averages the control action score minus the treated action score. It therefore measures control minus treated for beneficial outcomes, and treated minus control for adverse outcomes, on the original risk-difference or mean-difference scale. The clinical ranking coefficient keeps its requested model scale.
+
+**Exact cancellation.** With known randomization probability $1/2$, write $m_i$ for the out-of-bag (OOB) outcome prediction. Subtracting the two native doubly robust action scores gives $\gamma_i=-4(W_i-1/2)(U_i-m_i)$. The fitted treatment-effect prediction cancels for every case-weight vector. The fitted outcome prediction still enters each score.
+
+**Operational derivative.** The supported design has one two-level baseline variable. Each candidate is one entire baseline level. Condition on this baseline, the native forest seed and its honest subsamples. The collector checks that every outcome-nuisance tree has the unique feasible, strictly improving split with interior child counts. Locally, positive case weights preserve the split and estimation leaves. Let $A$ be the observed OOB forest weight matrix. The code verifies its unit row sums, nonnegative weights, zero diagonal, within-level support and reproduction of the native predictions and action scores. For weights $w$ in this neighborhood,
+
+$$
+ m_i(w)=\frac{\sum_j A_{ij}w_j U_j}{\sum_j A_{ij}w_j},
+ \qquad d_g(w)=\frac{\sum_{i\in g} w_i\gamma_i(w)}{\sum_{i\in g} w_i}.
+$$
+
+Each candidate is exactly one baseline level, so normalizing within it introduces no between-level composition term. For a candidate of size $n_g$, the discovery contribution in subject $j$'s row is
+
+$$
+ \frac{1_{\{j\in g\}}}{n_g}(\gamma_j-d_g)
+ +\frac{1}{n_g}\sum_{i\in g}4(W_i-1/2)A_{ij}(U_j-m_i).
+$$
+
+The second term accounts for subject $j$'s influence on other subjects' nuisance predictions. The matrix is constructed once and paired, by subject ID, with the clinical influence matrix in both layers.
+
+**Numerical check.** The first 188 saved fixture subjects supplied the two levels of menopausal status. Binary discovery used recorded event status, and continuous discovery used log observed time. Each outcome nuisance forest had 500 trees. For both adverse endpoints, every subject's weight was perturbed in a separate nuisance refit. An independent check reweighted and refitted the complete native causal forest and recomputed its policy scores, along a dense direction at two step sizes.
+
+| Maximum absolute discrepancy or count | Binary | Continuous |
+|:---|---:|---:|
+| All individual case-weight derivatives, $h=10^{-4}$ | $6.87\times10^{-13}$ | $5.13\times10^{-12}$ |
+| Full-forest direction, $h=10^{-3}$ | $1.93\times10^{-10}$ | $4.47\times10^{-10}$ |
+| Full-forest direction, $h=10^{-4}$ | $2.99\times10^{-12}$ | $1.29\times10^{-11}$ |
+| Largest omitted term using only centered action scores | $5.84\times10^{-4}$ | $1.81\times10^{-3}$ |
+| Usable IJ and ordinary roots per target, out of 48 | 36 | 39 |
+
+Banks used 40 observed, 48 outer and 36 inner draws. Both targets had complete endpoints for calibrated IJ and ordinary robust-SE MR in each fixture. Two baseline levels with a boundary split, multiple covariates and estimated propensity were checked for explicit unsupported status.
+
+{{< pagebreak >}}
+
+## GRF beyond the supported design
+
+**Binary and continuous outcomes.** For fixed baseline values, write $\mu_a(X)=E(U\mid W=a,X)$ and $e(X)=P(W=1\mid X)$. At the true nuisances the candidate's conditional control-minus-treated residual contribution would be
+
+$$
+ \frac{1_{\{i\in g\}}}{n_g}\left\{\frac{1-W_i}{1-e_i}(U_i-\mu_{0i})
+                    -\frac{W_i}{e_i}(U_i-\mu_{1i})\right\}.
+$$
+
+This is a candidate first-order representation for a conditional mean contrast. To use it for the native fitted score requires control of the difference between that fitted score and its expansion. With known propensity the action scores are orthogonal in expectation to errors in the conditional outcome means. The same training subjects, however, affect many OOB predictions. Even in the balanced case one needs, for example, the within-candidate average of $(W_i-1/2)(\hat m_i-m_i)$ to be $o_p(n^{-1/2})$ for candidates with nonvanishing sample fractions. With fitted propensity, overlap and products of propensity and outcome-regression errors must also be controlled. The finite-sample CATE cancellation above uses $e_i=1/2$. For a general frontier, neither a uniform OOB remainder bound nor a verified derivative of the fitted selection scores is available here.
+
+**Survival.** The native policy scores are the negative and positive of the causal survival forest score. Their difference is exactly $-2$ times that score. The discovery estimand is twice control minus treated restricted mean survival time (RMST). The native discovery floor uses this scale for either adverse flag. On the saved fixture all six outcome/flag comparisons agreed with native scores on the original scale within $10^{-16}$.
+
+At a fixed horizon, the native survival score is $\hat b+[N-(W-e)^2\hat b]/[e(1-e)]$, where $\hat b$ is the fitted conditional effect. $N$ is the centered-treatment times a censoring-adjusted residual. It uses the truncated observation and event indicator, fitted arm survival, the fitted marginal restricted mean, the conditional tail mean and the OOB censoring survival and cumulative hazard. At $e=1/2$ the fitted conditional effect cancels exactly and the native discovery score is $-8N$. A valid representation still needs the first-order contribution of that augmented residual or a justified orthogonal remainder under conditional independent censoring, censoring positivity through the horizon, treatment overlap and appropriate nuisance convergence.
+
+The native horizon is $\hat\tau=\mathrm{frac.tau}\,\min_a\max_{i:W_i=a,\delta_i=1}T_i$ (57.7513 on this fixture). If it has a regular first-order expansion, the candidate also needs the horizon derivative $2\{\bar S_{0g}(\tau)-\bar S_{1g}(\tau)\}\,d\tau$, jointly with discovery and clinical effects. An extremal event time can have a nonregular rate or law. Positive case weights keep the observed maxima in place, so a refit check at the observed horizon cannot settle this issue. Survival GRF remains observed-only.
+
+### Reproduction and proposed next step
+
+From this checkout, run the following command. It uses the saved fixture, explicit seeds and existing package sources.
+
+~~~ bash
+bash development_experimental/joint_replay_2026-12-03/run_extension_checks.sh
+~~~
+
+The three tests live beside this report. Full-precision Cox results have the prefix \texttt{results/cox\_dina\_}, and GRF results use \texttt{results/grf\_contribution\_}. The ZIP includes their experimental source dependencies and the saved trial. The checks used R 4.6.2, survival 3.8.13, grf 2.6.1 and policytree 1.2.5. The v01 joint-engine, DINA, GRF and fixed-grid checks retained their numerical outputs on this checkout. Only the GRF unsupported-status explanations changed. The extension is commit \texttt{294dc328}, built on \texttt{51a82373}.
+
+**Proposed next step.** For multivariable randomized GRF, establish the OOB remainder rate for the native score over its baseline-eligible family. For survival, first characterize the arm-specific maximum event times under the intended follow-up design and bound or represent the horizon term. Either result would specify which additional contributions require independent checks before extending calibrated replay.
