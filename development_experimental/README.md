@@ -49,7 +49,7 @@ On a new data call the wrapper enables Gaussian MR and the induced complement by
 
 ### Numerical precision on one fitted analysis
 
-Source `mr_exp_application_precision.R` and call `mr_exp_application_precision(fit, checkpoint_dir, workers)` to estimate the numerical SD of a single lower bound on the native coefficient scale. The helper holds the learner, clinical fits and realized family fixed. It independently regenerates the observed, parent and shared inner banks for eight repetitions per evaluated configuration, then returns one independently seeded reporting analysis. Inspect `final_intervals` for the one-sided bound and its target-specific precision status. The [runnable example](learner_ci_2026-12-03/application_precision_2026-12-04/example.R) also reads the two saved analyses and reproduces just their reporting chains.
+Source `mr_exp_application_precision.R` and call `mr_exp_application_precision(fit, checkpoint_dir, workers, requested_interval = "two-sided")` to assess both ends of the reported interval on the native coefficient scale. Use `"lower"` (the default) or `"upper"` for a one-sided bound. Calibrated ordinary precision for both reporting targets drives refinement. Inspect `endpoint_precision` for single-endpoint SDs and paired changes, and `final_intervals` for the independent result, requested availability and precision status. The [requested-interval example](learner_ci_2026-12-03/application_precision_2026-12-04/example_requested_interval.R) uses `mr_exp_assess_interval()` to reassess saved chains, and shows how to launch inference on a fixed fit explicitly.
 
 ## Learned-identifier replay
 

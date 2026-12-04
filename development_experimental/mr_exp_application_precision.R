@@ -43,7 +43,6 @@ mr_exp_precision_banks <- function(subject_id, sizes, streams) {
 # A checkpoint from another selection, implementation or RNG plan is rejected.
 mr_exp_precision_provenance <- function(fixed) {
   paths <- c("R/fs_mr_inference.R", "R/fs_mr_inference_methods.R", "R/fs_mr_field_uniform.R", "development_experimental/mr_exp_application_chain.R",
-             "development_experimental/mr_exp_application_precision.R",
              "development_experimental/mr_exp_forestsearch_ci.R",
              file.path("development_experimental/mr_exp", paste0(c(
                "mr_exp_mr_calibration", "mr_exp_blocked_calibration",
@@ -51,7 +50,12 @@ mr_exp_precision_provenance <- function(fixed) {
                "mr_exp_native_calibration"), ".R")))
   options <- fixed$original_fit$args_call_all
   hash <- function(x) digest::digest(x, algo = "sha256", serializeVersion = 2L)
-  list(clinical_sha256 = hash(fixed$clinical), subject_sha256 = hash(fixed$subject_id),
+  # Keep the numerical checkpoint key independent of the requested interval and
+  # its postprocessing. The saved assessment reports its own full source hash.
+  numerical <- lapply(list(mr_exp_precision_banks, mr_exp_precision_compute,
+                           mr_exp_precision_records), utils::removeSource)
+  list(numerical_code_sha256 = hash(lapply(numerical, function(f) list(formals(f), body(f)))),
+       clinical_sha256 = hash(fixed$clinical), subject_sha256 = hash(fixed$subject_id),
        analysis_sha256 = hash(list(options, fixed$original_fit$grp.consistency$out_sg$candidates,
                                   fixed$context, fixed$original_fit$mr_inference$settings)),
        source_sha256 = setNames(vapply(paths, function(path)
@@ -102,7 +106,7 @@ mr_exp_precision_summary <- function(chains, endpoint = "lower_95") {
   groups <- split(chains, interaction(chains[keys], drop = TRUE))
   do.call(rbind, unname(lapply(groups, function(g) {
     g <- g[order(g$rep), ]
-    stopifnot(identical(as.integer(g$rep), seq_len(8L)))
+    stopifnot(is.numeric(g$rep), identical(as.double(g$rep), as.double(seq_len(8L))))
     ok <- is.finite(g[[endpoint]])
     y <- g[[endpoint]][ok]
     se <- unique(g$ordinary_se)
@@ -136,6 +140,156 @@ mr_exp_precision_summary <- function(chains, endpoint = "lower_95") {
   })))
 }
 
+mr_exp_precision_endpoints <- function(requested_interval = "lower") {
+  choices <- c("lower", "upper", "two-sided")
+  if (!is.character(requested_interval) || length(requested_interval) != 1L ||
+      is.na(requested_interval) || !requested_interval %in% choices)
+    stop("requested_interval must be one of: ", paste(choices, collapse = ", "), call. = FALSE)
+  switch(as.character(requested_interval), lower = "lower_95", upper = "upper_95",
+         `two-sided` = c("lower_95_two_sided", "upper_95_two_sided"))
+}
+
+# Pure postprocessing. Supply one row per fit/rung/diagnostic repetition/
+# target/method (including NA endpoints). The optional reporting rows are
+# kept separate until the decision is final and must come from repetition 9.
+mr_exp_assess_interval <- function(chains, requested_interval = "lower", final_intervals = NULL) {
+  endpoints <- mr_exp_precision_endpoints(requested_interval)
+  keys <- c("fit", "rung", "target", "method")
+  required <- c(keys, "rep", "ordinary_se", endpoints)
+  stopifnot(is.data.frame(chains), nrow(chains) > 0L, all(required %in% names(chains)),
+            !anyNA(chains[c(keys, "rep")]), all(chains$rung %in% c("A", "B", "C")))
+  check_fixed_se <- function(rows) {
+    scales <- split(rows$ordinary_se, interaction(rows[c("fit", "target")], drop = TRUE))
+    for (key in names(scales)) {
+      values <- scales[[key]]
+      values <- values[is.finite(values)]
+      # Allow decimal export/round-trip noise between CSV and native RDS.
+      if (length(values) && diff(range(values)) > 1e-12 * max(abs(values)))
+        stop("Inconsistent fixed ordinary SE for ", key, call. = FALSE)
+    }
+  }
+  check_fixed_se(chains)
+  for (fit in unique(as.character(chains$fit))) {
+    layout <- unique(chains[chains$fit == fit, c("rung", "target", "method")])
+    reference <- layout[layout$rung == "A", c("target", "method"), drop = FALSE]
+    if (!all(c("A", "B") %in% layout$rung) ||
+        !setequal(reference$target[reference$method == "calibrated_ordinary"],
+                  c("selected", "complement")))
+      stop("Rungs A and B with both calibrated ordinary targets are required for ", fit)
+    for (rung in unique(layout$rung)) {
+      current <- layout[layout$rung == rung, names(reference), drop = FALSE]
+      if (nrow(merge(reference, current, by = names(reference))) != nrow(reference) ||
+          nrow(current) != nrow(reference))
+        stop("Incomplete target/method records for ", fit, " at rung ", rung)
+    }
+  }
+  summaries <- lapply(endpoints, function(ep) {
+    data.frame(mr_exp_precision_summary(chains, ep), requested_interval, endpoint = ep)
+  })
+  endpoint_precision <- do.call(rbind, summaries)
+  interval <- summaries[[1L]][c(keys, "requested_interval", "attempted", "available",
+                                 "paired_n", "status")]
+  interval$unmet_endpoints <- ""
+  # The underlying summaries use the same grouping and order for every field.
+  # Count intersections by repetition ID when either side has missing values.
+  groups <- unname(split(chains, interaction(chains[keys], drop = TRUE)))
+  priority <- c("incomplete availability", "ordinary scale unavailable", "baseline only",
+                "above target", "met")
+  for (i in seq_along(groups)) {
+    g <- groups[[i]]
+    statuses <- vapply(summaries, function(d) d$status[i], character(1))
+    interval$status[i] <- priority[match(TRUE, priority %in% statuses)]
+    interval$unmet_endpoints[i] <- paste(endpoints[statuses != "met"], collapse = ", ")
+    if (length(endpoints) == 2L) {
+      interval$available[i] <- sum(is.finite(g[[endpoints[1L]]]) & is.finite(g[[endpoints[2L]]]))
+      previous <- summaries[[1L]]$previous[i]
+      if (!is.na(previous)) {
+        prior <- chains[chains$fit == g$fit[1L] & chains$rung == previous &
+                          chains$target == g$target[1L] & chains$method == g$method[1L], ]
+        index <- match(g$rep, prior$rep)
+        complete <- lapply(endpoints, function(ep) is.finite(g[[ep]] - prior[[ep]][index]))
+        interval$paired_n[i] <- sum(complete[[1L]] & complete[[2L]])
+      }
+    }
+  }
+
+  decisions <- do.call(rbind, lapply(unique(as.character(chains$fit)), function(fit) {
+    ordinary <- interval[interval$fit == fit & interval$method == "calibrated_ordinary", ]
+    b <- ordinary[ordinary$rung == "B", ]
+    rung <- if (all(b$status == "met")) "B" else "C"
+    result <- ordinary[ordinary$rung == rung, ]
+    failed <- b[b$status != "met", , drop = FALSE]
+    reason <- if (rung == "B") "Both calibrated ordinary targets met every required endpoint at B." else
+      paste0("C required at B for ", paste(paste0(failed$target, " (", failed$unmet_endpoints, ")"),
+                                           collapse = "; "), ".")
+    complete <- nrow(result) == 2L
+    status <- if (!complete) "diagnostics required" else if (all(result$status == "met")) "met" else
+      "ceiling reached with unmet precision"
+    data.frame(fit, requested_interval, reporting_rung = rung, reason, status,
+               diagnostics_complete = complete, reporting_result = "not supplied")
+  }))
+
+  final <- final_intervals
+  if (!is.null(final)) {
+    stopifnot(is.data.frame(final), all(c(keys, "rep", endpoints) %in% names(final)),
+              !anyNA(final[c(keys, "rep")]), all(final$rep == 9L), !anyDuplicated(final[keys]))
+    dec <- match(final$fit, decisions$fit)
+    keep <- !is.na(dec) & final$rung == decisions$reporting_rung[dec] &
+      decisions$diagnostics_complete[dec]
+    final <- final[keep, , drop = FALSE]
+    if ("ordinary_se" %in% names(final)) {
+      scale_cols <- c("fit", "target", "ordinary_se")
+      check_fixed_se(rbind(chains[scale_cols], final[scale_cols]))
+    }
+    for (i in seq_len(nrow(decisions))) {
+      d <- decisions[i, ]
+      rows <- interval[interval$fit == d$fit & interval$rung == d$reporting_rung, keys]
+      present <- final[final$fit == d$fit, keys, drop = FALSE]
+      if (nrow(present) && (nrow(present) != nrow(rows) || nrow(merge(rows, present, by = keys)) != nrow(rows)))
+        stop("Incomplete reporting target/method records for ", d$fit)
+      decisions$reporting_result[i] <- if (nrow(present)) "matching reporting chain" else
+        if (d$diagnostics_complete) "no matching reporting chain" else "diagnostics required"
+    }
+    # Join only annotation columns, preserving row order and the native fields.
+    idx <- merge(data.frame(final[keys], row = seq_len(nrow(final))),
+                 interval[c(keys, "status")], by = keys, sort = FALSE)
+    final$requested_interval <- rep(requested_interval, nrow(final))
+    final$requested_available <- Reduce(`&`, lapply(final[endpoints], is.finite))
+    final$requested_precision_status <- idx$status[order(idx$row)]
+    final$precision_status <- final$requested_precision_status
+    unavailable <- switch(requested_interval, lower = "final lower bound unavailable",
+                          upper = "final upper bound unavailable", `two-sided` = "final two-sided interval unavailable")
+    final$precision_status[!final$requested_available] <- unavailable
+  }
+  list(requested_interval = requested_interval, endpoints = endpoints,
+       endpoint_precision = endpoint_precision, interval_assessment = interval,
+       decisions = decisions, final_intervals = final,
+       assessment_source_sha256 = digest::digest(file = "development_experimental/mr_exp_application_precision.R",
+                                                 algo = "sha256"))
+}
+
+# Evaluate one numerical chain. Assessment routines only read its returned rows.
+mr_exp_precision_compute <- function(fixed, sizes, seed, fit, rung, rep) {
+  start <- proc.time()[["elapsed"]]
+  banks <- mr_exp_precision_banks(fixed$subject_id, sizes, seed)
+  result <- do.call(mr_exp_precision_chain, c(list(fixed = fixed, streams = seed), banks))
+  # The selector can be reconstructed from the retained native fit and controls.
+  result$calibration$selector <- NULL
+  result$calibration$bank_streams <- seed
+  result$calibration$bank_origins <- c(observed = "stream start", outer = "first substream",
+                                       inner = "second substream, shared between parents")
+  intervals <- mr_exp_precision_records(result, fixed, sizes)
+  meta <- data.frame(fit, rung, rep, elapsed = proc.time()[["elapsed"]] - start)
+  decorate <- function(rows) {
+    if (is.null(rows) || !nrow(rows)) return(NULL)
+    cbind(meta[rep.int(1L, nrow(rows)), , drop = FALSE], rows, row.names = NULL)
+  }
+  saved <- list(intervals = decorate(intervals),
+                parents = decorate(result$calibration$parent_counts))
+  if (rep == 9L) saved$analysis <- result
+  saved
+}
+
 mr_exp_precision_atomic <- function(object, path) {
   dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
   tmp <- tempfile(pattern = ".precision-", tmpdir = dirname(path))
@@ -147,7 +301,8 @@ mr_exp_precision_atomic <- function(object, path) {
 # Pool chains across fits when available. 'workers' is a shared maximum for
 # the current stage, with one BLAS thread per process (set before starting R).
 mr_exp_precision_study <- function(fits, stream_groups, workers, checkpoint_dir,
-                                   master_seed = 20261204L) {
+                                   master_seed = 20261204L, requested_interval = "lower") {
+  mr_exp_precision_endpoints(requested_interval)
   stopifnot(is.list(fits), length(fits) > 0L, !is.null(names(fits)), !anyDuplicated(names(fits)),
             all(grepl("^[A-Za-z0-9_-]+$", names(fits))),
             length(workers) == 1L, is.finite(workers), workers >= 1L,
@@ -169,23 +324,8 @@ mr_exp_precision_study <- function(fits, stream_groups, workers, checkpoint_dir,
       if (!identical(saved$key, key)) stop("Inconsistent checkpoint ", path)
       return(saved)
     }
-    start <- proc.time()[["elapsed"]]
-    banks <- mr_exp_precision_banks(fixed[[fit]]$subject_id, sizes, seed)
-    result <- do.call(mr_exp_precision_chain, c(list(fixed = fixed[[fit]], streams = seed), banks))
-    # The selector can be reconstructed from the retained native fit and controls.
-    result$calibration$selector <- NULL
-    result$calibration$bank_streams <- seed
-    result$calibration$bank_origins <- c(observed = "stream start", outer = "first substream",
-                                         inner = "second substream, shared between parents")
-    intervals <- mr_exp_precision_records(result, fixed[[fit]], sizes)
-    meta <- data.frame(fit, rung, rep, elapsed = proc.time()[["elapsed"]] - start)
-    decorate <- function(rows) {
-      if (is.null(rows) || !nrow(rows)) return(NULL)
-      cbind(meta[rep.int(1L, nrow(rows)), , drop = FALSE], rows, row.names = NULL)
-    }
-    saved <- list(key = key, intervals = decorate(intervals),
-                  parents = decorate(result$calibration$parent_counts))
-    if (rep == 9L) saved$analysis <- result
+    saved <- mr_exp_precision_compute(fixed[[fit]], sizes, seed, fit, rung, rep)
+    saved$key <- key
     mr_exp_precision_atomic(saved, path)
     saved
   }
@@ -205,39 +345,37 @@ mr_exp_precision_study <- function(fits, stream_groups, workers, checkpoint_dir,
     expand.grid(fit = fit, rung = rung, rep = rep, stringsAsFactors = FALSE)
   collect <- function(rows, field) do.call(rbind, unname(lapply(rows, "[[", field)))
   diagnostics <- stage(jobs(names(fits), c("A", "B"), seq_len(8L)))
-  comparison <- mr_exp_precision_summary(collect(diagnostics, "intervals"))
-  selected <- setNames(rep("B", length(fits)), names(fits))
-  for (fit in names(fits)) {
-    assess <- comparison[comparison$fit == fit & comparison$rung == "B" &
-                           comparison$method == "calibrated_ordinary", , drop = FALSE]
-    if (nrow(assess) != 2L || any(assess$status != "met")) selected[fit] <- "C"
-  }
+  comparison <- mr_exp_assess_interval(collect(diagnostics, "intervals"), requested_interval)
+  selected <- setNames(comparison$decisions$reporting_rung, comparison$decisions$fit)
   extra <- names(selected)[selected == "C"]
   if (length(extra)) diagnostics <- c(diagnostics, stage(jobs(extra, "C", seq_len(8L))))
   report_jobs <- data.frame(fit = names(selected), rung = unname(selected), rep = 9L)
   final <- setNames(stage(report_jobs), names(selected))
   chains <- collect(diagnostics, "intervals")
-  precision <- mr_exp_precision_summary(chains)
-  for (fit in names(final)) {
-    r <- final[[fit]]$intervals
-    p <- precision[precision$fit == fit & precision$rung == selected[[fit]], ]
-    r$precision_status <- p$status[match(paste(r$target, r$method), paste(p$target, p$method))]
-    r$precision_status[!r$lower_available] <- "final lower bound unavailable"
-    final[[fit]]$intervals <- r
-  }
-  list(original_fits = fits, provenance = provenance, streams = streams,
-       ladder = ladder, selected = selected, chains = chains, precision = precision,
-       parents = collect(c(diagnostics, final), "parents"), final = final)
+  assessment <- mr_exp_assess_interval(chains, requested_interval, collect(final, "intervals"))
+  for (fit in names(final))
+    final[[fit]]$intervals <- assessment$final_intervals[assessment$final_intervals$fit == fit, , drop = FALSE]
+  # Existing callers use 'precision' as the one-sided lower summary.
+  precision <- if (requested_interval == "lower")
+    assessment$endpoint_precision[setdiff(names(assessment$endpoint_precision), c("requested_interval", "endpoint"))]
+  else mr_exp_precision_summary(chains)
+  c(list(original_fits = fits, provenance = provenance, streams = streams,
+         ladder = ladder, selected = selected, chains = chains, precision = precision,
+         precision_endpoint = "lower_95", parents = collect(c(diagnostics, final), "parents"),
+         final = final), assessment)
 }
 
 # Single-analysis entry point. A writable checkpoint directory allows resume.
 mr_exp_application_precision <- function(fit, checkpoint_dir, workers = 1L,
-                                         master_seed = 20261204L, stream_group = 1L) {
+                                         master_seed = 20261204L, stream_group = 1L,
+                                         requested_interval = "lower") {
   result <- mr_exp_precision_study(list(analysis = fit), c(analysis = stream_group),
-                                   workers, checkpoint_dir, master_seed)
-  list(original_fit = fit, provenance = result$provenance[[1L]], streams = result$streams[[1L]],
-       configurations = result$ladder[result$ladder$rung %in% result$chains$rung, ],
-       diagnostic_intervals = result$chains, parent_counts = result$parents,
-       precision = result$precision, reporting_rung = unname(result$selected[[1L]]),
-       final_intervals = result$final[[1L]]$intervals, final_analysis = result$final[[1L]]$analysis)
+                                   workers, checkpoint_dir, master_seed, requested_interval)
+  c(list(original_fit = fit, provenance = result$provenance[[1L]], streams = result$streams[[1L]],
+         configurations = result$ladder[result$ladder$rung %in% result$chains$rung, ],
+         diagnostic_intervals = result$chains, parent_counts = result$parents,
+         precision = result$precision, precision_endpoint = result$precision_endpoint,
+         reporting_rung = unname(result$selected[[1L]]), final_analysis = result$final[[1L]]$analysis),
+    result[c("requested_interval", "endpoints", "endpoint_precision", "interval_assessment",
+             "decisions", "final_intervals", "assessment_source_sha256")])
 }
