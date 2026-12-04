@@ -1,0 +1,172 @@
+# Source from the forestsearch checkout after pkgload::load_all(".").
+# Only the analysis entry point is installed in the sourcing environment.
+mr_exp_forestsearch_ci <- local({
+  modules <- c("mr_exp_mr_calibration", "mr_exp_blocked_calibration",
+               "mr_exp_forest_identifier", "mr_exp_native_reference",
+               "mr_exp_native_calibration")
+  for (module in modules) {
+    sys.source(file.path("development_experimental", "mr_exp", paste0(module, ".R")),
+               envir = environment())
+  }
+
+  check_names <- function(x, label) {
+    if (!is.list(x) || (length(x) && (is.null(names(x)) || anyNA(names(x)) ||
+                                      any(!nzchar(names(x))) || anyDuplicated(names(x))))) {
+      stop(label, " must contain uniquely named arguments", call. = FALSE)
+    }
+  }
+
+  bank_size <- function(requested, supplied, default, minimum, label) {
+    if (!is.null(supplied) && !is.matrix(supplied))
+      stop(label, " bank must be a subject-by-draw matrix", call. = FALSE)
+    if (is.null(requested)) requested <- if (is.null(supplied)) default else ncol(supplied)
+    if (!is.numeric(requested) || length(requested) != 1L || !is.finite(requested) ||
+        requested < minimum || requested > .Machine$integer.max || requested != floor(requested))
+      stop(label, " draw count must be an integer >= ", minimum, call. = FALSE)
+    if (!is.null(supplied) && requested != ncol(supplied))
+      stop(label, " draw count differs from the supplied number of columns", call. = FALSE)
+    as.integer(requested)
+  }
+
+  # Use separate substreams for each layer even if the caller supplies one bank.
+  # Returning restores the caller's RNG state, including when no seed existed.
+  make_banks <- function(id, controls, outer_size, inner_size, seed) {
+    getFromNamespace(".fs_preserve_rng", "forestsearch")()
+    RNGkind("L'Ecuyer-CMRG")
+    set.seed(seed)
+    outer_seed <- parallel::nextRNGSubStream(.Random.seed)
+    inner_seed <- parallel::nextRNGSubStream(outer_seed)
+    bank <- function(x, size, stream, label) {
+      if (is.null(x)) {
+        assign(".Random.seed", stream, envir = .GlobalEnv)
+        return(matrix(stats::rnorm(length(id) * as.double(size)), nrow = length(id),
+                      dimnames = list(id, NULL)))
+      }
+      x <- mr_exp_mr_calibration_validate_bank(x, label, length(id), size)
+      if (!is.null(rownames(x)) && !identical(rownames(x), id))
+        stop(label, " row names differ from the native analysis subject order", call. = FALSE)
+      x
+    }
+    list(star = bank(controls$star, outer_size, outer_seed, "outer bank"),
+         inner = bank(controls[["inner"]], inner_size, inner_seed, "inner bank"))
+  }
+
+  # All displayed estimates and limits are on the working coefficient scale.
+  # A method can supply a two-sided interval without reporting one-sided bounds.
+  combine_intervals <- function(native, calibrated) {
+    calibrated$source <- "calibration"
+    cols <- union(names(native), names(calibrated))
+    fill <- function(x) {
+      for (col in setdiff(cols, names(x))) x[[col]] <- rep(NA, nrow(x))
+      x[, cols, drop = FALSE]
+    }
+    out <- rbind(fill(native), fill(calibrated))
+    out$available <- is.finite(out$lower_95_two_sided) & is.finite(out$upper_95_two_sided)
+    rownames(out) <- NULL
+    out
+  }
+
+  function(df.analysis, ..., mr_inference_args = list(), calibration = list()) {
+    args <- list(...)
+    check_names(args, "forestsearch options")
+    if (is.null(mr_inference_args)) mr_inference_args <- list()
+    if (is.null(calibration)) calibration <- list()
+    check_names(mr_inference_args, "mr_inference_args")
+    check_names(calibration, "calibration")
+    allowed <- c("outer_draws", "inner_draws", "seed", "observed_bank", "star", "inner",
+                 "keep_winners")
+    unknown <- setdiff(names(calibration), allowed)
+    if (length(unknown)) stop("Unknown calibration control: ", paste(unknown, collapse = ", "))
+    saved_fit <- inherits(df.analysis, "forestsearch")
+    method <- if (saved_fit) df.analysis$subgroup_method else args$subgroup_method
+    if (length(method) != 1L || !method %in% c("dina", "grf"))
+      stop("Choose a DINA or GRF analysis (subgroup_method = 'dina' or 'grf')", call. = FALSE)
+    add_mr <- length(mr_inference_args) > 0L
+    if (saved_fit && (length(args) || (add_mr && !is.null(df.analysis[["mr_inference"]]))))
+      stop("A saved forestsearch fit fixes its native options. Supply calibration controls only.",
+           call. = FALSE)
+    if (!saved_fit || add_mr) {
+      if (is.null(mr_inference_args$multiplier)) mr_inference_args$multiplier <- "gaussian"
+      if (is.null(mr_inference_args$include_complement)) mr_inference_args$include_complement <- TRUE
+      if (!is.null(calibration$observed_bank)) {
+        mr_inference_args$draws <- bank_size(mr_inference_args$draws, calibration$observed_bank,
+                                             NULL, 2L, "Observed")
+      }
+    }
+    if (saved_fit) {
+      ref <- mr_exp_native_from_fit(df.analysis, observed_bank = calibration$observed_bank,
+                                    mr_inference_args = if (add_mr) mr_inference_args)
+    } else {
+      if (is.null(args$mr_inference)) args$mr_inference <- TRUE
+      args$df.analysis <- df.analysis
+      args$mr_inference_args <- mr_inference_args
+      ref <- mr_exp_native_reference(args, observed_bank = calibration$observed_bank)
+    }
+    include_comp <- !identical(ref$analysis$args_call_all$mr_inference_args$include_complement, FALSE)
+    mr <- ref$analysis[["mr_inference"]]
+    conditioning <- "Native MR conditional on the learner's realized candidate family"
+    unavailable <- function(reason, outer_draws = NA_integer_) {
+      list(intervals = mr_exp_native_calibration_rows(mr, reason, outer_draws, include_comp),
+           conditioning = conditioning)
+    }
+
+    reason <- ref$native_mr_reason
+    if (is.null(reason) && is.null(mr$debiased))
+      reason <- "The native analysis returned no MR estimate for the observed selection"
+    if (is.null(reason)) reason <- ref$replay_reason
+    if (is.null(reason) && !identical(mr$settings$multiplier, "gaussian"))
+      reason <- paste0("Native MR used ", mr$settings$multiplier,
+                       " multipliers. Both calibrated methods require a Gaussian observed bank.")
+    if (!is.null(reason)) {
+      result <- unavailable(reason)
+    } else {
+      # New-method failures leave the complete native fit and its intervals available.
+      outer_size <- NA_integer_
+      result <- tryCatch({
+        outer_size <- bank_size(calibration$outer_draws, calibration$star, 500L, 20L, "Outer")
+        inner_size <- bank_size(calibration$inner_draws, calibration[["inner"]], 500L, 2L, "Inner")
+        seed <- calibration$seed
+        if (is.null(seed)) seed <- 1L
+        if (!is.numeric(seed) || length(seed) != 1L || !is.finite(seed) ||
+            abs(seed) > .Machine$integer.max || seed != floor(seed))
+          stop("Calibration seed must be a finite integer")
+        keep <- calibration$keep_winners
+        if (is.null(keep)) keep <- FALSE
+        if (!is.logical(keep) || length(keep) != 1L || is.na(keep))
+          stop("keep_winners must be TRUE or FALSE")
+        banks <- make_banks(ref$subject_id, calibration, outer_size, inner_size, seed)
+        inputs <- ref$context[c("df", "candidates", "spec", "selected_members",
+                                "admission", "effect_neighborhood", "mr_inference_args")]
+        inputs <- c(inputs, banks, list(mr = mr, observed_bank = ref$observed_bank,
+                    assembled = ref$assembled, subject_id = ref$subject_id,
+                    include_complement = include_comp, keep_winners = keep))
+        if (saved_fit) inputs$strict_bank <- TRUE
+        calibrated <- do.call(mr_exp_native_calibration, inputs)
+        calibrated$bank_sizes <- c(observed = ncol(ref$observed_bank),
+                                   outer = outer_size, inner = inner_size)
+        calibrated$seed <- seed
+        calibrated
+      }, error = function(e) unavailable(conditionMessage(e), outer_size))
+    }
+    # Older fits can lack the stored two-term scale. Only a verified replay
+    # can supply these missing bounds. Existing native limits stay primary.
+    native <- ref$intervals
+    recovered <- result$recovered_ij_scale
+    endpoints <- c("lower_95", "upper_95", "lower_95_two_sided", "upper_95_two_sided")
+    for (target in names(recovered)[is.finite(recovered)]) {
+      i <- which(native$target == target & native$method == "Original normal MR-IJ")
+      if (length(i) != 1L) next
+      missing <- !is.finite(unlist(native[i, endpoints], use.names = FALSE))
+      if (any(missing)) {
+        z <- stats::qnorm(c(.05, .95, .025, .975))
+        limits <- native$estimate[i] + z * recovered[[target]]
+        native[i, endpoints[missing]] <- as.list(limits[missing])
+        native$source[i] <- "native reconstruction"
+        if (all(is.finite(limits))) native$reason[i] <- NA_character_
+      }
+    }
+    list(analysis = ref$analysis, members = ref$members, subject_id = ref$subject_id,
+         intervals = combine_intervals(native, result$intervals),
+         native_mr_added = isTRUE(ref$native_mr_added), native_mr_reason = ref$native_mr_reason, calibration = result, conditioning = conditioning)
+  }
+})

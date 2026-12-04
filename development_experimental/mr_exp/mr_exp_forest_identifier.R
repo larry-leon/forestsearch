@@ -146,24 +146,15 @@ mr_exp_forest_selector <- function(fit,K,focus=c("maxeffCons","maxeff"),effect_f
   }
 }
 
-# All three banks are explicit. The observed bank is the one used for the
-# native two-term correction; the other banks are the outer states and their
-# common inner draws. The blocked engine recomputes admission at each level.
-mr_exp_forest_layers <- function(fit,selector,observed_bank,star,inner,
-                                 discovery=NULL,keep_winners=FALSE) {
+# The native observation allows zero or one usable draw. Calibration parents
+# retain the separate two-usable-inner-draw rule in mr_exp_calibration_bank().
+mr_exp_observed_replay_state <- function(fit, selector, h, observed_bank,
+                                         discovery=NULL, keep_winners=FALSE,
+                                         record_selection=FALSE) {
   n <- nrow(fit$Psi)
-  observed_bank <- mr_exp_mr_calibration_validate_bank(observed_bank,"observed_bank",n,2L)
-  star <- mr_exp_mr_calibration_validate_bank(star,"star",n,20L)
-  inner <- mr_exp_mr_calibration_validate_bank(inner,"inner",n,2L)
   G <- length(fit$beta_sub)
-  joint <- mr_exp_replay_coordinates(fit, discovery, list(observed_bank, star, inner))
-  rows <- joint$selection_rows
-  observation <- matrix(joint$values[rows], ncol=1L,
-                        dimnames=list(colnames(joint$Psi)[rows], NULL))
-  h <- mr_exp_replay_select(selector, observation, G)
-  if(is.na(h)) return(list(status="no_observed_winner",winner=h))
   observed <- mr_exp_calibration_bank(fit,matrix(0,n,1),observed_bank,
-                                      select=selector,record_selection=TRUE,
+                                      select=selector,record_selection=record_selection,
                                       discovery=discovery,keep_winners=TRUE)
   # The blocked calibration-state contract requires two usable inner draws.
   # At the observation, retain the package's separate finite-bank convention:
@@ -195,6 +186,27 @@ mr_exp_forest_layers <- function(fit,selector,observed_bank,star,inner,
     }
   }
   if (!keep_winners) attr(observed, "inner_winners") <- NULL
+  observed
+}
+
+# All three banks are explicit. The observed bank is the one used for the
+# native two-term correction; the other banks are the outer states and their
+# common inner draws. The blocked engine recomputes admission at each level.
+mr_exp_forest_layers <- function(fit,selector,observed_bank,star,inner,
+                                 discovery=NULL,keep_winners=FALSE) {
+  n <- nrow(fit$Psi)
+  observed_bank <- mr_exp_mr_calibration_validate_bank(observed_bank,"observed_bank",n,2L)
+  star <- mr_exp_mr_calibration_validate_bank(star,"star",n,20L)
+  inner <- mr_exp_mr_calibration_validate_bank(inner,"inner",n,2L)
+  G <- length(fit$beta_sub)
+  joint <- mr_exp_replay_coordinates(fit, discovery, list(observed_bank, star, inner))
+  rows <- joint$selection_rows
+  observation <- matrix(joint$values[rows], ncol=1L,
+                        dimnames=list(colnames(joint$Psi)[rows], NULL))
+  h <- mr_exp_replay_select(selector, observation, G)
+  if(is.na(h)) return(list(status="no_observed_winner",winner=h))
+  observed <- mr_exp_observed_replay_state(fit, selector, h, observed_bank, discovery,
+                                           keep_winners, record_selection=TRUE)
   states <- mr_exp_calibration_bank(fit,star,inner,select=selector,record_selection=TRUE,
                                     discovery=discovery,keep_winners=keep_winners)
   probs <- c(.95,.05,.975,.025)
