@@ -1,0 +1,389 @@
+---
+title: "DINA and GRF calibrated lower bounds"
+subtitle: "Native-family DINA, a clinical-only GRF benchmark and complement availability"
+date: 2026-12-04
+format:
+  pdf:
+    pdf-engine: pdflatex
+    latex-auto-install: false
+    documentclass: article
+    papersize: letter
+    fontsize: 10pt
+    geometry: margin=0.77in
+    include-in-header:
+      text: |
+        \DeclareUnicodeCharacter{2212}{\ensuremath{-}}
+        \setlength{\emergencystretch}{2em}
+    colorlinks: true
+execute:
+  enabled: false
+---
+
+At gaps $k=-1,0,+1$, the specified-covariance DINA reference gave selected-subgroup calibrated ordinary coverage of 94.4%, 94.5%, 94.5%, respectively. For the induced complement the corresponding figures were 95.1%, 94.8%, 94.5%. Among the 30,000 archived GRF trials, one discovery-gate veto suppressed an otherwise eligible clinical winner. The observed-complement availability repair changed no endpoint in the saved campaign.
+
+Effects use the treated-minus-control mean difference (MD). A positive value means the treated arm had the higher mean. Coverage concerns the *one-sided* 95% lower endpoint. Its signed distance is the unadjusted estimate for that target minus the endpoint, including for MR-centered intervals. The original fitted experiment used 10,000 independent trials per gap, paired across learners. It kept treatment and outcome unchanged, with `adverse_outcome = TRUE`, the inclusive 60-subject boundary, maximal clinical-effect ranking, and native GRF frontier selection. The Gaussian reference uses specified covariance and ideal infinite multiplier banks. Numerical integration approximates its probabilities, moments and root quantiles. All references use each winner's own population effect and the complement induced by the same winner.
+
+## Calibrated ordinary one-sided lower bounds
+
+R denotes the specified-covariance Gaussian reference and T the saved 10,000 fitted trials at each gap. The GRF reference uses clinical ranking and its floor alone. Native GRF also applies the global discovery gate. DINA reference estimates condition on the realized assignment and folds from trial 1 at each gap, while the fitted trial series varies the allocation and refits the learner. Both trial analyses estimate subject influences and use finite banks. Coverage is conditional on an available lower limit. Distance is the unadjusted estimate minus that limit in mean-difference units (MD). The count gives covered trials over trials with a valid bound.
+
+| Learner | Gap | Target | R (%) | T (%) | R dist. | T dist. | Covered/valid |
+|-------|--:|---------:|----:|----:|------:|------:|------------:|
+| DINA | -1 | selected | 94.4 | 94.3 | 4.7 | 4.7 | 9429/10000 |
+| DINA | -1 | complement | 95.1 | 95.0 | 1.7 | 1.7 | 9498/10000 |
+| DINA | 0 | selected | 94.5 | 94.6 | 5.1 | 5.2 | 9445/9986 |
+| DINA | 0 | complement | 94.8 | 94.5 | 1.6 | 1.6 | 9432/9986 |
+| DINA | +1 | selected | 94.5 | 95.0 | 5.1 | 5.2 | 9501/9999 |
+| DINA | +1 | complement | 94.5 | 94.3 | 1.6 | 1.6 | 9428/9999 |
+| GRF | -1 | selected | 94.4 | 94.3 | 4.7 | 4.7 | 9433/10000 |
+| GRF | -1 | complement | 95.1 | 94.9 | 1.7 | 1.7 | 9486/10000 |
+| GRF | 0 | selected | 94.5 | 94.4 | 5.1 | 5.2 | 9430/9994 |
+| GRF | 0 | complement | 94.8 | 94.4 | 1.6 | 1.6 | 9439/9994 |
+| GRF | +1 | selected | 94.5 | 94.9 | 5.1 | 5.2 | 9488/10000 |
+| GRF | +1 | complement | 94.5 | 94.3 | 1.6 | 1.6 | 9428/10000 |
+
+
+Mean selected-target truth uses cases with a valid lower bound. Two-term MR bias uses a finite point estimate and target truth. The reference mass is the fraction available for coverage. The final column counts fitted trials contributing to MR bias. The numerical tables also give quadrature evaluation counts, scramble SEs and empirical MCSEs.
+
+| Learner | Gap | Target | Truth R / T | MR bias R / T | Valid mass | Bias N |
+|-------|--:|---------:|----------:|---------------:|---------:|-----:|
+| DINA | -1 | selected | 6.3 / 6.3 | 0.14 / 0.12 | 0.999964 | 10000 |
+| DINA | -1 | complement | 1.5 / 1.5 | -0.0096 / -0.024 | 0.999961 | 10000 |
+| DINA | 0 | selected | 3.8 / 3.8 | 0.33 / 0.28 | 0.998617 | 9986 |
+| DINA | 0 | complement | 1.4 / 1.4 | -0.066 / -0.033 | 0.998603 | 9986 |
+| DINA | +1 | selected | 6.2 / 6.2 | 0.010 / -0.062 | 0.999885 | 9999 |
+| DINA | +1 | complement | 1.6 / 1.6 | 0.026 / 0.036 | 0.999885 | 9999 |
+| GRF | -1 | selected | 6.3 / 6.3 | 0.13 / 0.11 | 0.999990 | 10000 |
+| GRF | -1 | complement | 1.5 / 1.5 | -0.0091 / -0.021 | 0.999990 | 10000 |
+| GRF | 0 | selected | 3.8 / 3.8 | 0.30 / 0.25 | 0.999352 | 9994 |
+| GRF | 0 | complement | 1.4 / 1.4 | -0.059 / -0.026 | 0.999352 | 9994 |
+| GRF | +1 | selected | 6.2 / 6.2 | 0.0026 / -0.074 | 0.999945 | 10000 |
+| GRF | +1 | complement | 1.6 / 1.6 | 0.029 / 0.038 | 0.999945 | 10000 |
+
+
+The largest absolute reference–trial coverage difference was 0.5 percentage points for the DINA selected at gap +1. The individual coverage SEs there were 0.0164 percentage points for numerical integration and 0.218 for trial sampling.
+
+### DINA selection at a zero floor
+
+The cells give the earlier high-resolution conditional Gaussian slice / fitted native DINA estimate. Selection uses every trial, and mean size uses returned subgroups.
+
+| Gap | $g_1$ (%) | $g_2$ (%) | Other (%) | None (%) | Mean size |
+|---|----------:|----------:|----------:|--------:|----------:|
+| -1 | 15.2 / 15.1 | 47.6 / 48.4 | 37.2 / 36.5 | 0.0 / 0.0 | 87.0 / 87.2 |
+| 0 | 47.9 / 48.6 | 36.0 / 35.4 | 16.0 / 15.9 | 0.1 / 0.1 | 84.0 / 83.5 |
+| +1 | 82.4 / 82.7 | 9.7 / 9.6 | 7.8 / 7.7 | 0.0 / 0.0 | 66.9 / 67.1 |
+
+
+In gap order -1, 0 and +1, the reference no-selection probability masses are 3.643e-05, 0.001395, 0.0001152. The native series recorded 0, 14 and 1 nonreturns out of 10,000 per gap.
+
+## One threshold stress at zero gap
+
+Both the DINA discovery and clinical floors are +3 MD. Full clinical uses the same ordered 22-row ledger and +3 MD clinical floor. The baseline design, means and covariance are shared. Selection probabilities include nonreturns.
+
+| Procedure | $g_1$ (%) | $g_2$ (%) | Other (%) | None (%) | Mean size |
+|-------------|--------:|--------:|--------:|-------:|--------:|
+| DINA | 42.5 | 30.8 | 10.8 | 15.9 | 79.1 |
+| Full clinical | 43.8 | 31.6 | 12.1 | 12.5 | 79.5 |
+
+
+Target-specific means use available readings. Each complement follows its procedure’s winner. The root quantile uses signed ordinary-studentized parent roots.
+
+| Quantity | DINA sub. | DINA comp. | Full sub. | Full comp. |
+|------------------------------|--------:|---------:|--------:|---------:|
+| Valid lower bound (%) | 84.1 | 84.1 | 87.5 | 87.5 |
+| Truth (MD) | 3.9 | 1.4 | 3.8 | 1.4 |
+| Unadjusted bias (MD) | 1.9 | -0.27 | 1.8 | -0.29 |
+| MR bias (MD) | 0.33 | -0.12 | 0.17 | -0.090 |
+| Selection correction (MD) | 1.1 | -0.16 | 1.3 | -0.25 |
+| Fixed correction (MD) | 0.44 | 0.017 | 0.32 | 0.046 |
+| Mean usable child probability | 0.885 | 0.885 | 0.908 | 0.908 |
+| Mean valid-root probability | 0.885 | 0.885 | 0.908 | 0.908 |
+| Mean signed 95th root quantile | 1.74 | 1.62 | 1.76 | 1.68 |
+| Mean lower limit (MD) | 0.16 | -0.56 | -0.055 | -0.58 |
+| Coverage (%) | 93.4 | 95.7 | 94.1 | 95.3 |
+| Distance (MD) | 5.6 | 1.7 | 5.7 | 1.7 |
+
+
+Discovery excluded at least one membership in 98.3% of states. The mean number excluded was 4.73 of seven memberships. The clinical perturbation winner belonged to an excluded membership on 14.1% of all state–draw pairs, or 16.4% conditional on a clinical return (return rate 85.9%).
+
+| Membership | Whole cohort | $g_1$ | $g_2$ | 340 | 300 | 260 | 80 |
+|------------|-----------:|----:|----:|---:|---:|---:|---:|
+| Excluded (%) | 86.6 | 34.7 | 30.8 | 91.6 | 94.3 | 96.0 | 39.2 |
+
+
+The procedures differed in membership or return status in 3.8% of all states. Full clinical alone returned a subgroup in 3.4%. Among states where both selected, the winning memberships differed in 0.5%.
+
+The paired differences below are DINA minus full clinical. The first two columns condition on both procedures selecting, and the last two additionally require an identical winning membership. Each reading also requires the target-specific quantity under both procedures.
+
+| Paired contrast | Both sub. | Both comp. | Same sub. | Same comp. |
+|----------------------------------|--------:|---------:|--------:|---------:|
+| True target (MD) | 0.00091 | 0.00013 | 0.0 | 0.0 |
+| Selection correction (MD) | -0.17 | 0.083 | -0.17 | 0.082 |
+| Fixed correction (MD) | 0.13 | -0.025 | 0.13 | -0.025 |
+| Total correction (MD) | -0.041 | 0.057 | -0.043 | 0.057 |
+| MR estimate (MD) | 0.040 | -0.058 | 0.043 | -0.057 |
+| Signed 95th root quantile | -0.0155 | -0.0616 | -0.0155 | -0.0619 |
+| Lower endpoint (MD) | 0.075 | 0.0098 | 0.078 | 0.011 |
+| Coverage (percentage points) | -0.4 | 0.5 | -0.4 | 0.5 |
+| Distance (MD) | -0.077 | -0.0099 | -0.078 | -0.011 |
+| Mean absolute correction gap (MD) | 0.10 | 0.059 | 0.10 | 0.058 |
+| Mean absolute lower-limit gap (MD) | 0.14 | 0.074 | 0.13 | 0.071 |
+
+
+| Paired coverage subset | Subgroup valid mass | Complement valid mass |
+|----------------------|------------------:|--------------------:|
+| Both selected | 0.84090 | 0.84089 |
+| Same membership | 0.83680 | 0.83680 |
+
+
+With the same observed membership, discovery qualification changed the subgroup selection correction by -0.17 MD on average and the fixed correction by 0.13 MD. The mean absolute change in the lower limit was 0.13 MD for the subgroup and 0.071 MD for its complement. The two procedures retained different sets of candidates that could win in the perturbations.
+
+The full-family clinical rule at the active threshold is a diagnostic comparator. The contrast between the two procedures at +3 MD measures the effect of retaining each state's discovery-qualified family under that common clinical floor. Comparing either result with the zero-floor experiment also changes clinical admission. The two procedures share observed sampling states and standardized Gaussian parent nodes. Family-specific numerical anchors and integration axes may differ.
+
+## Numerical resolution of the calibrated ordinary reference
+
+The table uses all three gaps and both targets for each learner. The absolute final resolution change and the standard error across independent final scrambles address separate aspects of numerical precision. Neither supplies a bound on quadrature error. The goal counts are entries meeting the indicated absolute criterion.
+
+| Metric | Goal | Max shift | Cell of max shift | Max SE | Shift pass | SE pass |
+|-------------|---:|--------:|-----------------:|------:|---------:|------:|
+| Coverage (pp) | 0.05 | 0.0659 | GRF, 0, selected | 0.0222 | 9/12 | 12/12 |
+| Distance (MD) | 0.03 | 0.00109 | DINA, -1, selected | 0.0014 | 12/12 | 12/12 |
+| MR bias (MD) | 0.01 | 0.00352 | DINA, -1, selected | 0.00257 | 12/12 | 12/12 |
+
+
+The coverage shift or scramble SE exceeded 0.05 percentage points for 3 of the 12 primary entries (DINA 0 selected, 0 complement and GRF 0 selected). The last calibration-only refinement (fine to tail) exceeded 0.05 pp in 2 of 12 cells. Of these, 1 met the absolute-shift goal on the final outer refinement. The last inner-only refinement (base to inner) exceeded 0.05 pp in 0 of 12 cells. Of these, 0 met the absolute-shift goal on the final outer refinement.
+
+For each successive pair of resolutions, the following entries give the largest absolute shift across primary cells, with its paired scramble SE in parentheses. The signed quantile and lower-limit columns compare their target-specific means. Each comparison pools the ratio of sums over the common scramble IDs. The paired SE is calculated from the difference of the two ratio-linearized scramble contributions. Full-precision cell and stress comparisons are in `calibration_sensitivity.csv`.
+
+| Resolution pair | Coverage (pp) | Distance (MD) | MR bias (MD) | Signed $q_{.95}$ | Lower (MD) |
+|---------------|--------------:|-----------------:|-----------------:|------------------:|------------------:|
+| base to inner | 0.0307 (0.0242) | 0.00599 (0.00448) | 0.0115 (0.0102) | 0.00794 (0.00475) | 0.00599 (0.00448) |
+| inner to cal | 0.155 (0.1) | 0.0059 (0.00329) | 0 (0) | 0.00251 (0.00147) | 0.0059 (0.00329) |
+| cal to fine | 0.133 (0.0804) | 0.00297 (0.00112) | 0.00511 (0.00309) | 0.000265 (0.000328) | 0.00387 (0.00145) |
+| fine to tail | 0.0805 (0.0269) | 0.00257 (0.00157) | 0 (0) | 0.00206 (0.00106) | 0.00257 (0.00157) |
+| tail to final | 0.0659 (0.0469) | 0.00109 (0.000282) | 0.00352 (0.000792) | 7.58e-05 (6.88e-05) | 0.000883 (0.000655) |
+
+
+MR bias in the earlier / current Gaussian calculations is shown in MD. The earlier DINA calculation shares outer scramble streams with the current one. The earlier GRF clinical-only calculation used separate streams.
+
+| Learner | Target | Gap -1 | Gap 0 | Gap +1 |
+|-------|---------:|----------------:|--------------:|--------------:|
+| DINA | complement | -0.011 / -0.0096 | -0.066 / -0.066 | 0.025 / 0.026 |
+| DINA | selected | 0.15 / 0.14 | 0.33 / 0.33 | 0.011 / 0.010 |
+| GRF | complement | -0.0085 / -0.0091 | -0.059 / -0.059 | 0.027 / 0.029 |
+| GRF | selected | 0.13 / 0.13 | 0.30 / 0.30 | 0.0036 / 0.0026 |
+
+
+For the DINA subgroup at gap +1 the earlier estimate was 0.011473 MD, including an inner-resolution change of 0.0035 MD (paired SE 0.00121). The present estimate is 0.010324 MD. The current-minus-earlier difference on common scrambles is -0.00115 MD (paired SE 0.00154). In the present base-to-inner check, the change was 0.00901 MD (paired SE 0.0074).
+
+### Precision of the threshold stress
+
+The last refinement (tail to final) supplies the signed coverage shift and final scramble SE in percentage points. The calibration-only comparison (fine to tail) holds outer states and inner integration fixed. Its columns give signed changes in coverage (pp), mean MR bias and mean lower limit (MD). For the paired subsets, the last two quantities refer to the DINA-minus-full MR estimate and lower limit. The last column requires both the final absolute shift and final SE to meet 0.05 pp.
+
+| Procedure or pair | Target | Last pp | SE pp | Cal. pp | Cal. MR | Cal. lower | Pass |
+|-----------------|---------:|-------:|-----:|-------:|------:|---------:|---:|
+| DINA | selected | 0.0706 | 0.0173 | 0.029 | 0 | 0.000891 | no |
+| DINA | complement | -0.00209 | 0.0186 | 0.027 | 0 | 0.000138 | yes |
+| Full | selected | 0.0571 | 0.0215 | -0.00462 | 0 | 0.000254 | no |
+| Full | complement | 0.0215 | 0.0254 | -0.0178 | 0 | 0.000157 | yes |
+| Both selected | selected | 0.0119 | 0.0213 | 0.0338 | 0 | 0.000671 | yes |
+| Both selected | complement | -0.0118 | 0.0316 | 0.0473 | 0 | -2.23e-05 | yes |
+| Same winner | selected | 0.0119 | 0.0214 | 0.034 | 0 | 0.000686 | yes |
+| Same winner | complement | -0.0139 | 0.0307 | 0.0475 | 0 | -1.08e-05 | yes |
+
+
+For each procedure, the following checks require both the final absolute shift and its final-estimate scramble SE to meet the corresponding precision target.
+
+| Procedure | Target | Coverage, 0.05 pp | Distance, 0.03 MD | MR bias, 0.01 MD |
+|---------|---------:|----------------:|----------------:|---------------:|
+| DINA | selected | no | yes | yes |
+| DINA | complement | yes | yes | yes |
+| Full | selected | no | yes | yes |
+| Full | complement | yes | yes | yes |
+
+
+### Targeted precision checks
+
+The preceding tables give uniform-resolution estimates across gaps. A further set of numerical checks revisited the zero-gap cases whose coverage shifted by more than 0.05 percentage points. The inner checks also followed the small positive-gap DINA MR bias and the GRF biases that shifted by more than 0.01 MD. These decisions used numerical convergence. Each check pairs the same eight scrambles at two resolutions, with one numerical dimension changed.
+
+*Parents* increases the parent bank from 8,192 to 16,384 nodes at 8,192 nominal sampling states and 256 inner nodes. *Sampling* increases nominal sampling states from 32,768 to 65,536 with 8,192 parent points and 256 inner nodes. *Inner* increases residual-direction moment nodes from 256 to 1,024 at 2,048 nominal sampling states and 512 parent points. Each level also uses a tilted sampling bank one quarter the nominal size. S and C denote the subgroup and its induced complement. The last three columns give maxima over the two targets, using absolute changes.
+
+| Refine | Rule and gap | Coverage change S / C (pp) | Paired SE, max (pp) | Bias change, max (MD) | Endpoint change, max (MD) |
+|:--|:--|--:|--:|--:|--:|
+| Parents | DINA, 0 | -0.008 / +0.010 | 0.013 | 0 | 0.00029 |
+| Parents | GRF clinical, 0 | -0.006 / -0.001 | 0.013 | 0 | 0.000306 |
+| Inner | DINA, +1 | +0.006 / +0.024 | 0.020 | 0.000931 | 0.00044 |
+| Inner | GRF clinical, 0 | -0.012 / -0.018 | 0.016 | 0.000599 | 0.00134 |
+| Inner | GRF clinical, +1 | -0.012 / +0.030 | 0.018 | 0.00177 | 0.000732 |
+| Inner | DINA (+3 floor), 0 | -0.007 / +0.008 | 0.025 | 0.000742 | 0.00073 |
+| Inner | Full clinical (+3 floor), 0 | +0.021 / -0.007 | 0.022 | 0.000724 | 0.00107 |
+| Sampling | DINA, 0 | +0.002 / +0.010 | 0.015 | 0.000218 | 0.000274 |
+| Sampling | GRF clinical, 0 | +0.002 / +0.013 | 0.016 | 0.000365 | 0.000327 |
+| Sampling | DINA (+3 floor), 0 | -0.006 / -0.008 | 0.013 | 0.00226 | 0.00266 |
+| Sampling | Full clinical (+3 floor), 0 | -0.009 / +0.020 | 0.014 | 0.00146 | 0.00176 |
+
+The largest absolute further shift in complete-procedure coverage was 0.0305 percentage points. For the paired +3 MD coverage contrasts, the largest shifts were 0.029 points on refining the inner moments and 0.033 points on refining the sampling states. Each was within the 0.05-point goal. The largest absolute changes in mean signed .95 root quantile and mean lower endpoint were 0.00095 (dimensionless) and 0.0027 MD, respectively. At zero gap the finer sampling estimate rounded to 94.5% subgroup coverage and 94.8% complement coverage for both DINA and the GRF clinical benchmark.
+
+The paired records and their raw numerators, denominators, numerical SEs and input signatures are in the follow-up results' precision directory. Under the follow-up directory, run `check_tail_precision.py` with mode `calibration` or `outer` for parent or sampling checks. Run `check_inner_precision.py` with mode `inner`. Pass `--cells` and case:gap arguments from the table (for example `threshold:0`), the same `--cache` directory, and scramble IDs 0 through 7.
+
+## GRF clinical-only lower bounds
+
+Each cell gives reference / fitted native trial. Selection includes all trials. The clinical-only probabilities integrate the common normal shift exactly at each residual quadrature node. The native trial estimators include the global DR gate.
+
+| Gap | $g_1$ (%) | $g_2$ (%) | Other (%) | None (%) | Mean size |
+|---|----------:|----------:|----------:|--------:|----------:|
+| -1 | 15.2 / 15.1 | 47.6 / 48.4 | 37.2 / 36.5 | 0.0 / 0.0 | 87.0 / 87.2 |
+| 0 | 47.9 / 48.7 | 36.0 / 35.4 | 16.0 / 15.9 | 0.1 / 0.1 | 83.9 / 83.4 |
+| +1 | 82.4 / 82.8 | 9.7 / 9.6 | 7.8 / 7.7 | 0.0 / 0.0 | 66.9 / 67.0 |
+
+
+In gap order -1, 0 and +1, the GRF clinical-only no-return probability masses are 9.897e-06, 0.0006432, 5.568e-05. The native series recorded 0, 6 and 0 nonreturns out of 10,000 per gap.
+
+### Unadjusted
+
+| Gap | Target | Bias (MD) | Coverage (%) | Distance (MD) | T covered/valid |
+|---|---------:|------------:|-----------:|------------:|--------------:|
+| -1 | selected | 1.1 / 1.1 | 89.3 / 89.2 | 3.6 / 3.6 | 8923/10000 |
+| -1 | complement | -0.26 / -0.27 | 97.1 / 97.4 | 1.9 / 1.9 | 9737/10000 |
+| 0 | selected | 1.5 / 1.5 | 88.2 / 88.8 | 3.8 / 3.8 | 8878/9994 |
+| 0 | complement | -0.42 / -0.40 | 98.0 / 98.1 | 1.9 / 1.9 | 9807/9994 |
+| +1 | selected | 0.87 / 0.83 | 91.0 / 91.8 | 4.1 / 4.2 | 9178/10000 |
+| +1 | complement | -0.22 / -0.21 | 96.8 / 96.8 | 1.8 / 1.8 | 9681/10000 |
+
+
+### MR-IJ normal
+
+| Gap | Target | Bias (MD) | Coverage (%) | Distance (MD) | T covered/valid |
+|---|---------:|---------------:|-----------:|------------:|--------------:|
+| -1 | selected | 0.13 / 0.11 | 99.8 / 99.8 | 7.1 / 7.1 | 9981/10000 |
+| -1 | complement | -0.0085 / -0.021 | 99.8 / 99.7 | 3.3 / 3.3 | 9974/10000 |
+| 0 | selected | 0.30 / 0.25 | 99.8 / 99.7 | 7.2 / 7.3 | 9969/9994 |
+| 0 | complement | -0.059 / -0.026 | 99.8 / 99.8 | 3.1 / 3.1 | 9978/9994 |
+| +1 | selected | 0.0036 / -0.074 | 99.9 / 99.9 | 7.7 / 7.8 | 9989/10000 |
+| +1 | complement | 0.027 / 0.038 | 99.8 / 99.8 | 3.2 / 3.2 | 9984/10000 |
+
+## Which families and sampling laws enter DINA
+
+There are 400 subjects. Strata $(11,10,01,00)$ have sizes $(20,40,80,260)$ and equal allocation by arm. Errors have independent $N(0,100)$ distributions. The stratum MDs are $(8,2+1.5\sqrt{8}\max(k,0),3+1.25\sqrt{8}\max(-k,0),1)$. The size-qualified DINA ledger contains 22 ordered rows with seven memberships, including the 60-subject $g_1$, the 100-subject $g_2$ and the full cohort. We retain every native row. Native ordering resolves exact ties. Optional near-duplicate pruning is off.
+
+The Gaussian reference fixes covariates, assignments and native cross-fitting folds from replicate 1 at each gap. DINA fitting seeds are 1000011, 1000021 and 1000031 in gap order. The completed campaign varied assignments and folds across trials. Within each conditioning design, let $b$ be the three-component cross-fitted working coefficient and $d_s$ the four treatment-minus-control stratum contrasts. The validated linear operator $T$ gives $(b,d)=TY\sim N(T\mu,100TT^\top)$, with $\mu_i=A_i\gamma_s$. Its training-outcome offset, fitted training-fold propensities and equal fold averaging come from the native fit. With independent standard-normal stratum coordinates the clinical loadings for rule $j$ are $a_{js}=w_{js}\sqrt{400/n_s}$, where $w_{js}=n_s1(s\subseteq j)/n_j$. Complement rows use the corresponding weights on the other subjects. The specified conditional covariance differs from the native fitted HC3 influence Gram matrix. The earlier cell-sum and sum-of-squares check reproduced that fitted matrix to $2.7\times10^{-15}$.
+
+In each outcome state the baseline ledger supplies discovery means $D_j=\sum_s w_{js}(1,X_{1s},X_{2s})b$ and clinical means $x_j=\sum_s w_{js}d_s$. The interaction in the true MD is absent from the working discovery mean. The realized family is $F=\{j:D_j\ge f\}$. Selection $s_F(x)$ returns the first clinical maximum over $F$ if that maximum reaches the clinical floor $f$. Each new sampling state rebuilds $F$. Within that state the observed MR and every calibration parent and child retain $F$ and reapply the clinical admission and ranking rule. In particular, an observed clinical-floor failure does not remove a discovery-qualified row from replay.
+
+The sampling average conditions on the fixed design and integrates over discovery outcomes. A sampling distribution conditional on a particular outcome-dependent discovery event would require a further restriction of the joint law. Prespecified-family coverage therefore does not follow merely from keeping $F$ fixed inside each calculation. With no observed selection, the geometric complement has 400 subjects and neither selected-target MR calculation returns. A whole-cohort selection has an empty clinical complement. Each endpoint has its own availability denominator.
+
+## Calibrated ordinary in the Gaussian reference
+
+Let $t$ denote the selected subgroup or its complement. Write $y_{tj}(x)$ for its clinical coordinate, $b_{tj}$ for its loading, and $a_j$ for the ranking loading. All coordinates use the same standard-normal vector. For a parent state $v$, set $h=s_F(v)$ and let a child with independent $Z\sim N(0,I)$ select $J=s_F(v+aZ)$. For a reportable fixed target $h$, the usable event $U_t$ requires a child winner with a reportable target. Both increments are relative to that child's immediate parent. The ideal two-term center is
+
+$$
+m_{t,F}(v)=y_{th}(v)-
+ E[b_{tJ}^{\top}Z\mid U_t,v,F]-
+ E[b_{th}^{\top}Z\mid U_t,v,F].
+$$
+
+For a calibration parent $v=x+aZ^*$, draw the clinical target coordinates jointly from the same $Z^*$. Evaluate this parent with its own winner $h^*=s_F(v)$ and its own inner conditional expectations. The root and observed lower endpoint are
+
+$$
+T_t^*=\frac{m_{t,F}(v)-y_{th^*}(x)}{\|b_{th^*}\|},
+\qquad
+L_t=m_{t,F}(x)-\|b_{t\,s_F(x)}\|\,Q_{.95}(T_t^*\mid\text{usable},x,F).
+$$
+
+The centering coordinate at $x$ follows the *parent-selected* identity $h^*$. The ordinary norm studentizes both the parent numerator and the observed endpoint. The inner expectation and the outer root law each use that target's own usable event. The practical implementation retains its common calibrated numerator, signed type-1 quantile and original two-term IJ. Its centered IJ subtracts the finite-bank contribution using the actual subject dimension and target-specific usable count, with the established positive raw-IJ and ordinary fallbacks. For the finite usable set of size $B_t$ and centered two-term residuals $r_b$, the subtraction from raw IJ variance is $(n/B_t)\sum_{b\in U_t}r_b^2/B_t$, with $n=400$ subjects here. At infinite bank size it vanishes. Numerical quadrature nodes never supply a native draw count.
+
+### Numerical calculation and checks
+
+The seven-dimensional outer draw uses the earlier 80:20 nominal/tilted Gaussian mixture, with likelihood weighting. The tilt places clinical means at zero to resolve rare nonselections. The conditional first-moment engine integrates one Gaussian direction analytically over the ordered winning regions and the remaining coordinates by scrambled Sobol quadrature. An option skips second moments when only the two parent biases are needed. The GRF MR-IJ normal benchmark continues to use second moments of the centered two-term residual.
+
+For the outer *root* integral, nearby observed states reuse a Gaussian proposal about a grid anchor in four standardized clinical coordinates. If $c$ is the anchor, $u$ is the standardized displacement to the desired center and $z$ is a proposed increment from $c$, weighting by $\phi(z-u)/q(z)$ restores the desired calibration-parent law. Subtracting $b_{th^*}^{\top}u$ translates the root numerator back to the correct centering coordinate at $x$. Conditional on positive usable mass, the .95 limit is computed from the weighted root CDF. A direct comparator draws centered numerical nodes at the state and needs no importance weights. Numerical resolution and proposal choices concern integration of the ideal law. Fitted analyses continue to use the finite signed type-1 quantile of native usable roots.
+
+The two-candidate tied normal benchmark gave a root quantile of 1.743441 against 1.743456 from an independent one-dimensional integral. A stable winner gave the expected IJ-to-ordinary variance ratio of four. Replaying the same native 40-parent, 32-child bank in an independent calculation reproduced every winner, target-specific count and missing root. The maximum absolute ordinary-root discrepancy was $5.7\times10^{-14}$. All 43 new checks and 48 earlier moment comparisons passed.
+
+At a clinical tie, near the floor and near a four-dimensional grid corner, we compared independently scrambled direct and anchored distributions. The fine probes used 32,768 parent points and 512 inner residual-direction nodes. A unit-width proposal at the corner gave 1.5762 against a direct root quantile of 1.7036. Widening its standard deviation to 1.5 gave 1.6967 and increased the effective numerical weight count from 1,365 to 5,791. With that proposal, the largest absolute differences over the three states and both targets were 0.0101 for the quantile and 0.0204 MD for the endpoint. Prespecified probe tolerances were 0.045 and 0.10 MD, respectively. These probes check actual endpoints. Aggregate precision is assessed separately across scrambles and resolutions.
+
+## Native observed-complement availability
+
+A zero observed complement MR count can coexist with a finite native fallback center, ordinary norm and many finite calibration roots. The adapter now requires a positive *observed complement* MR usable count before returning either new calibrated complement interval. It retains the native point, ordinary result, native MR-IJ normal row and interval-specific root counts. When a count is missing, a verified observed bank or a complete stored winner sequence with valid target coordinates can establish it. Otherwise the adapter reports that the count cannot be established. Count recovery preserves the distinction between missing and zero.
+
+| Constructed DINA bank | Observed usable, subgroup / complement | Outer roots, subgroup / complement | Calibrated subgroup | Calibrated complement |
+|:--|:--|:--|:--|:--|
+| No usable complement draw | 24 / 0 | 39 / 38 | Both return | Both withheld |
+| One usable complement draw | 24 / 1 | 39 / 38 | Both return | Both return |
+
+Both fixtures use 24 observed, 40 outer and 32 inner perturbations. One calibration parent had no winner and another selected the whole cohort. For the zero-count complement the native unadjusted fallback estimate was 0.071 MD and its ordinary lower bound was −1.6 MD. The observed IJ source for the complement was the native Wald fallback in both fixtures. On the existing positive-count DINA and GRF parity fixtures (128/96/80 draws), each learner reproduced all 96 parent and 7,680 child identities, with zero native MR error and maximum endpoint discrepancies below $1.5\times 10^{-15}$ for the checked native and calibrated methods.
+
+### What the practical banks establish
+
+All returned production analyses used 2,000 observed draws, 500 calibration parents and 500 inner draws. The full-precision archive summary counts every selection, missing endpoint and usable root. Among returned DINA fits the minimum observed counts were 1,625, 1,058 and 1,146 by gap. The corresponding minima for GRF were 1,745, 1,453 and 1,512. The minimum usable root counts were 409, 260 and 300 for DINA and 423, 341 and 388 for GRF, for either target and either calibrated method. Every median was 500 usable roots. Every selected trial returned a finite one-sided endpoint for both targets. The only missing endpoints followed no selection. Availability here uses the finite lower endpoint itself. These archived counts establish that the zero-count guard would not change the completed coverage tables.
+
+The adapter exposes actual bank dimensions, generating seeds or explicit-bank origins, target-specific observed counts, root counts, observed IJ sources and parent counts by missing-root reason and IJ source. The old production records retain counts and endpoint-level reasons. They do not retain each parent's reason or IJ variance source. The fixture records retain those fields. The production data stream used master seed 681203. With replicate $r$ and one-based gap position $g$, let $j=3(r-1)+g$. Fit, observed and calibration seeds are $1000000+10j$ plus offsets $(1,2,3)$ for DINA and $(4,5,6)$ for GRF. Calibration uses successive Gaussian L'Ecuyer substreams.
+
+For a returned analysis called `fit`, these fields distinguish a missing observed prerequisite from missing calibration parents.
+
+~~~r
+fit$calibration[c("bank_sizes", "bank_origins", "bank_seeds")]
+fit$intervals[, c("target", "method", "lower_95", "observed_usable",
+                  "observed_ij_source", "usable_roots", "reason")]
+fit$calibration$parent_counts
+~~~
+
+A sensitivity check fixed a fitted DINA fixture and the 2,000-draw observed bank (seed 1000022), then replaced the 500/500 outer/inner banks using base seeds 711 through 718, each with two successive substreams. Both observed target IJ scales used the finite-bank corrected variance. For each target, 3,999 of 4,000 calibration parents used corrected IJ and one had no winner. The observed ranges of the selected lower endpoint were 2.3–3.2 MD for calibrated ordinary and 3.0–4.0 MD for calibrated IJ. Complement ranges were −1.7 to −1.5 and −1.9 to −1.4 MD, respectively. These ranges measure bank sensitivity at one fit. Root dispersion alone cannot measure endpoint precision. The across-dataset binomial/empirical MCSEs in the fitted comparison and the randomized numerical integration SEs in the ideal reference answer different questions. The archived campaign had one finite-bank analysis per dataset and provides no across-bank endpoint SE for each fit.
+
+## GRF discovery and the clinical-only comparison
+
+The native eight-row ledger contains six memberships. Rows seven and eight repeat rows one and two. The same first-maximum order and the zero clinical floor apply to the modified clinical-only benchmark. In native GRF an open global discovery gate admits the full size-qualified family to clinical ranking, including rows whose individual discovery scores failed. The modified Gaussian rule omits that global gate. It supplies an approximate reference for native GRF. The fitted analyses retain native GRF.
+
+Write the discovery score as $D_H=C_H+R_H$, where $C_H$ is the clinical contrast. In the balanced continuous-outcome configuration,
+
+$$
+R_H=-\sum_{i\in H}2(2A_i-1)\widehat m_i(Y)/n_H .
+$$
+
+The fitted forest's subject-specific out-of-bag predictions $\widehat m_i$ can vary within stratum and arm. Exact treatment balance cancels stratum-constant predictions only. With $M=\max_H C_H$, the event that changes the native result is $E=\{\max_H D_H<0\le M\}$. On this event the remainder of the clinically maximizing row has magnitude greater than $M$. Splitting at $\epsilon>0$ gives
+
+$$
+P(E)\ \le\ P(0\le M\le\epsilon)+P(\max_H |R_H|>\epsilon).
+$$
+
+At $\epsilon=0.05$ MD the Gaussian first term is $1.82\times10^{-6}$, $9.53\times10^{-5}$ and $9.36\times10^{-6}$ in gap order. Computing the second requires control of the joint adaptive-forest remainder under the native sampling law. In the external review account supplied for this task, the figure near $10^{-5}$ uses a fitted independent-Gaussian remainder surrogate. Its 17/250 unbalanced cases count discovery-versus-clinical *argmax differences*. The account reports zero gate-status discrepancies in that experiment. Its underlying records were unavailable in this checkout. Neither statistic supplies a native gate probability in this experiment.
+
+We reconstructed only the six archived GRF nonselections at $k=0$ with their original seeds. Five had negative maximum clinical and discovery scores. In replicate 5886, the largest clinical score was 0.020 MD (the $g_1$ subgroup) and the largest discovery score was −0.041 MD. The gate therefore changed one return among 10,000 attempts. Native GRF returned in all 10,000 attempts at each other gap. The follow-up files `grf_six_nonselections.csv` and `grf_six_rule_scores.csv` retain the original stream indices, fit seeds, maxima and eight rule scores per reconstructed trial.
+
+For otherwise identical coupled procedures, suppose the clinical-only target endpoint exists on $B$, and native gate deletion removes precisely $E_B\subset B$. Suppose identities, own target truths and endpoints agree on $B\setminus E_B$, of positive mass. By conditioning the bounded coverage indicator on the two components of $B$, the absolute conditional-coverage difference is at most $P(E_B)/P(B)$. For intervals available on all clinically selected trials in the $k=0$ records, that empirical bound is $1/9{,}995$, or 0.010 percentage points. For other endpoint availability patterns one must use their own $B$. Bias and distance require additional moment control. Differences between fitted HC3 and specified covariance, designs and finite and ideal banks also remain in the actual reference-to-production comparison.
+
+## Reproduction and scope
+
+Paths below are relative to the forestsearch repository. The practical entry point, calibration adapter, conditional Gaussian study and completed paired campaign are, respectively,
+
+~~~text
+development_experimental/mr_exp_forestsearch_ci.R
+development_experimental/mr_exp/mr_exp_native_calibration.R
+development_experimental/dina_analytic_2026-12-04/
+development_experimental/learner_table1_2026-12-03/
+~~~
+
+Within the Gaussian study, `inputs/` supplies the design and `results/` holds the earlier reference. The new programs and records are in `followup/`. Its results directory contains `reference.csv` with estimates, denominator masses, state counts and numerical SEs. The companion `scrambles.csv` retains each numerator and denominator. The fitted comparison uses the paired campaign's results directory. The archive preserves these relative paths. Native R checks load the forestsearch package from this checkout.
+
+Run these commands from the repository root. Rerendering the saved QMD performs no integrations. The driver atomically checkpoints one gap, procedure scenario, numerical resolution and scramble at a time under a source-and-input fingerprint. An identical invocation resumes completed keys.
+
+~~~bash
+study=development_experimental/dina_analytic_2026-12-04
+f="$study/followup"
+export PYTHONDONTWRITEBYTECODE=1
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+nice -n 15 python3 "$f/run_calibrated_oc.py" \
+  --levels base inner cal fine tail final \
+  --workers 25 --scrambles 8 \
+  --cache dev/scratch/analytic_followup_20261204
+python3 "$f/check_summary.py"
+python3 "$f/calibration_tables.py"
+~~~
+
+The integration host had 64 physical cores, 128 allowed logical CPUs, and 251 GiB RAM. The initial load averages were 93.8, 92.7 and 92.5. Ninety existing nice-5 R workers consumed approximately 90 CPU equivalents and 84 GiB summed RSS. Available memory was 127 GiB at preflight and 113 GiB on a subsequent sample. We used 25 nice-15 outer workers, each with one numerical-library thread. A one-second sample during integration showed 117 busy CPU equivalents across the host. Before adding focused precision work, a two-second sample showed 9.3 idle logical CPUs and 117 GiB available RAM. Four low-priority refinement workers initially overlapped the 25-worker integration. As main workers finished, their slots became available for further checks. The shared ceiling was 29. The separate initial GRF calculation used up to four workers before the main integration. The six native reproductions retained the production two-thread GRF setting. The saved fitted configuration checks took 4.35 seconds for DINA and 5.75 seconds for GRF on one dataset. In the new main calculation the median final-resolution time per gap and scramble was 515 seconds for DINA, 299 seconds for GRF clinical-only, and 564 seconds for the paired threshold calculation. Individual timings are saved with the scramble records. Existing jobs and their settings were preserved.
+
+The six triples of powers (outer sampling, root integration, inner moments) were $(11,9,6)$, $(11,9,8)$, $(11,11,8)$, $(13,11,8)$, $(13,13,8)$ and $(15,13,8)$. Each entry denotes the exponent of two. Each scramble adds a quarter as many tilted outer states as nominal states. All levels reuse nested points within a scramble. Root integration and inner moment scrambles have separate seeds. Eight independent scrambles estimate randomized numerical error. The final level therefore uses 327,680 sampling states per gap and scenario, 8,192 calibration-parent nodes per proposal and 256 inner residual-direction nodes per integral where numerical integration is needed. The preceding native campaign used 2,000/500/500 *subject multiplier draws*, independently fitted on every trial. Software for this study included Python 3.12.3, NumPy 1.26.4, SciPy 1.11.4, pandas 2.1.4, R 4.6.2, grf 2.6.1, policytree 1.2.5 and Quarto 1.10.18.
+
+Under the follow-up directory, `availability.md` gives the fixture commands and `grf_scope.md` documents the six-key replay. The Gaussian derivation is in `ordinary_calibration.md`. Its benchmark program is `check_ordinary_calibration.py`. The results directory contains `settings.json` with SHA-256 input fingerprints and numerical bank sizes. The availability files give parent-root missingness, fallback counts and endpoint sensitivity. The main integration produced 336 atomic checkpoints. The 4,176 denominator, support and paired-accounting checks all passed, with no lost calibrated endpoint on a numerically reportable target. The complete scratch checkpoints can be reused locally. The review package carries the pooled and per-scramble results needed to reproduce the tables.
+
+The analytic calibrated ordinary reference covers the specified four-stratum Gaussian design. Analytic calibrated IJ remains deferred because its calibration parents require target-specific second-moment IJ scales throughout the outer root distribution. Both practical calibrated methods remain implemented. The complete adaptive GRF gate law also remains unresolved. No new fitted-data campaign or manuscript changes were made.
