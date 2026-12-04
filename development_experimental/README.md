@@ -1,6 +1,6 @@
 # Experimental multiplier resampling
 
-The authoritative development branch is `forestsearch:experimental/mr-development`. The finite-bank and ordinary-scale numerical checkpoint is `3d631f6dfe0a4d4e7a69259f5f9516a840989f2e`. The 3,000-dataset Cox campaign ran at implementation commit `bfa2d18715446aa188643fb21ec2cc298cb3682a`. Its [coverage report](cox_mr_coverage_2026-12-03/REPORT_Cox_MR_coverage_evaluation.pdf), [aggregate records](cox_mr_coverage_2026-12-03/results/) and [reproduction instructions](cox_mr_coverage_2026-12-03/README.md) are maintained here. Source files here are non-installed and use the `mr_exp_` prefix.
+The authoritative development branch is `forestsearch:experimental/mr-development`. The finite-bank and ordinary-scale numerical checkpoint is `3d631f6dfe0a4d4e7a69259f5f9516a840989f2e`. The 3,000-dataset Cox campaign ran at implementation commit `bfa2d18715446aa188643fb21ec2cc298cb3682a`. Its [coverage report](cox_mr_coverage_2026-12-03/REPORT_Cox_MR_coverage_evaluation.pdf), [aggregate records](cox_mr_coverage_2026-12-03/results/) and [reproduction instructions](cox_mr_coverage_2026-12-03/README.md) are maintained here. The dated studies and drivers are checkout resources. The calibrated DINA/GRF package API is described below.
 
 ## Analyze an observed trial
 
@@ -32,14 +32,12 @@ The integrated clinical path supports two fixed overlapping candidates, unscreen
 
 ## Calibrated CIs for existing DINA and GRF analyses
 
-From the checkout root, load the package and source one file. An existing DINA or GRF `forestsearch` fit with Gaussian MR can be passed directly. The same entry point accepts trial data and the ordinary named `forestsearch()` arguments for either identifier.
+Load the installed experimental package from any working directory. An existing DINA or GRF `forestsearch` fit with Gaussian MR can be passed directly. The same entry point accepts trial data and the ordinary named `forestsearch()` arguments for either identifier.
 
 ```r
-pkgload::load_all(".", quiet = TRUE)
-source("development_experimental/mr_exp_forestsearch_ci.R")
+library(forestsearch)
 result <- mr_exp_forestsearch_ci(fit)
-result$analysis$sg.harm
-lengths(result$members)
+mr_exp_summary(result)
 result$intervals
 ```
 
@@ -49,7 +47,7 @@ On a new data call the wrapper enables Gaussian MR and the induced complement by
 
 ### Numerical precision on one fitted analysis
 
-Source `mr_exp_application_precision.R` and call `mr_exp_application_precision(fit, checkpoint_dir, workers, requested_interval = "two-sided")` to assess both ends of the reported interval on the native coefficient scale. Use `"lower"` (the default) or `"upper"` for a one-sided bound. Calibrated ordinary precision for both reporting targets drives refinement. Inspect `endpoint_precision` for single-endpoint SDs and paired changes, and `final_intervals` for the independent result, requested availability and precision status. The [requested-interval example](learner_ci_2026-12-03/application_precision_2026-12-04/example_requested_interval.R) uses `mr_exp_assess_interval()` to reassess saved chains, and shows how to launch inference on a fixed fit explicitly.
+Call the exported `mr_exp_application_precision(fit, checkpoint_dir, workers, requested_interval = "two-sided")` to assess both ends of the reported interval on the native coefficient scale. Use `"lower"` (the default) or `"upper"` for a one-sided bound. Calibrated ordinary precision for both targets drives refinement. Inspect `endpoint_precision` for single-endpoint SDs and paired changes and `final_intervals` for the independent result, requested availability and precision status. Use `mr_exp_assess_interval()` to reassess saved chains. The [installed-package report](learner_ci_2026-12-03/package_api_2026-12-04/REPORT_DINA_GRF_package_API_2026-12-04_v01.qmd) gives the installation, inference and read-only inspection commands.
 
 ## Learned-identifier replay
 

@@ -1,0 +1,166 @@
+---
+title: "Installed-package calibrated inference for DINA and GRF"
+subtitle: "Experimental forestsearch API, checkpoint compatibility and verification"
+date: 2026-12-04
+format:
+  pdf:
+    documentclass: article
+    pdf-engine: pdflatex
+    latex-auto-install: false
+    papersize: letter
+    geometry: [left=0.75in, right=0.75in, top=0.67in, bottom=0.67in]
+    fontsize: 10pt
+    include-in-header:
+      text: |
+        \usepackage{fvextra}
+        \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,commandchars=\\\{\}}
+execute:
+  enabled: false
+---
+
+## Which call to use
+
+The installed experimental branch supplies three analysis functions and a read-only summary in any working directory. The ordinary `forestsearch()` call still supplies the native analysis.
+
+| Analyst's task | Installed call | Result |
+|:---|:---|:---|
+| Calibrate a compatible native fit | `mr_exp_forestsearch_ci(fit)` | The stored MR estimate, native intervals and two calibrated methods for estimable targets. |
+| Analyze new data | `mr_exp_forestsearch_ci(data, ...)` | The native DINA or GRF fit using its named options, followed by calibration. |
+| Assess numerical precision on a fixed fit | `mr_exp_application_precision()` | Complete diagnostic chains, a bank decision for the requested interval and a separately seeded reporting result. |
+| Change the requested interval on saved numerical records | `mr_exp_assess_interval()` | Endpoint-specific diagnostics and a bank decision. Only matching reserved reporting rows can supply estimates and bounds. |
+| Inspect or print | `mr_exp_summary()` or `summary()` on a new result | Learner, rule, target sizes, methods, requested limits, availability, reasons and numerical precision status. |
+
+Inference keeps the fitted learner and realized candidate family fixed and replays clinical selection within that family.
+
+## Installation
+
+With the package dependencies installed, use a separate local library for the experimental branch.
+
+```bash
+repo=/home/larryleon/Documents/GitHub/forestsearch
+lib="$repo/dev/scratch/package_api_20261204/lib"
+mkdir -p "$lib"
+R CMD INSTALL --library="$lib" "$repo"
+export R_LIBS_USER="$lib:$(Rscript --vanilla -e 'cat(.libPaths()[1L])')"
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+export BLIS_NUM_THREADS=1
+```
+
+The review ZIP includes an installable source package. From the extracted ZIP directory, the corresponding install command is
+
+```bash
+R CMD INSTALL --library="$lib" package/forestsearch_0.5.0.tar.gz
+```
+
+In R, use `library(forestsearch)` to load the API. Use `find.package("forestsearch")` to check the library location.
+
+\newpage
+
+## Saved-fit calibration, explicit refresh and inspection
+
+The summary exponentiates saved log-ratio estimates and limits for HR, OR, RR or IRR. Additive effects and all working-scale precision diagnostics retain their recorded scales. These examples use an existing Cox fit and its diagnostic and reporting rows. Set `trial` to their local study directory. The code also accepts the corresponding continuous study. Working from saved files is independent of the current directory.
+
+```r
+library(forestsearch)
+trial <- file.path("/home/larryleon/Documents/GitHub/forestsearch",
+  "development_experimental", "learner_ci_2026-12-03",
+  "cox_application_2026-12-04")
+fit <- readRDS(file.path(trial, "inputs", "DINA.rds"))
+ci <- mr_exp_forestsearch_ci(fit$analysis,
+  calibration = list(outer_draws = 96L, inner_draws = 80L, seed = 711L))
+mr_exp_summary(ci, "two-sided")
+```
+
+This calibration uses the stored observed MR result. A fit originally made without MR can request its addition explicitly using `mr_inference_args` on a compatible native fit. On new data, pass the original named native analysis settings, including the learner's search variables, identifier and outcome options. For example, `do.call(mr_exp_forestsearch_ci, native_args)` accepts the same named options as the native data call plus the calibration controls.
+
+Only the next call *starts or resumes* the complete-bank precision workflow. Use a dedicated checkpoint location for each analysis. The original fit, fixed estimates and influences are retained. Each new observed bank refreshes the native two-term MR estimate and IJ scale.
+
+```r
+p <- mr_exp_application_precision(fit, checkpoint_dir = "dina-precision",
+  workers = 8L, master_seed = 20261204L, stream_group = 3L,
+  requested_interval = "two-sided")
+summary(p)
+```
+
+The following commands perform *read-only reassessment*. Use `"lower"`, `"upper"` or `"two-sided"`. The independent reporting chain is eligible only at the rung selected from repetitions 1 to 8. Without a matching final, the assessment records the decision without supplying a replacement endpoint.
+
+```r
+chains <- read.csv(file.path(trial, "results", "chains.csv"))
+final <- readRDS(file.path(trial, "results", "final_DINA.rds"))
+a <- mr_exp_assess_interval(subset(chains, fit == "DINA"),
+  requested_interval = "two-sided", final_intervals = final$intervals)
+mr_exp_summary(a, fits = list(DINA = fit))
+a$endpoint_precision
+```
+
+Saved chain tables can omit rule, membership and clinical-scale metadata. Pass the corresponding original fit(s) by name for a labeled effect-scale display. Without them, the inspector identifies the saved working coefficients. Calibration-only results have precision status *not assessed*. Finite endpoints with unmet precision retain their calculated values. Each missing requested endpoint retains its reason where recorded.
+
+\newpage
+
+## Supported analyses and precision criteria
+
+| Native analysis or target | Calibrated ordinary and calibrated IJ |
+|:---|:---|
+| Effect-ranked DINA or clinical-effect-ranked GRF frontier, Gaussian native MR, verified replay | Available by method and target. Completed examples cover Cox and supported binary, continuous and count clinical fits. |
+| DINA discovery ranking, GRF DR ranking or GRF tree selection | The calibrated adapter requires native clinical admission and effect ranking. The native identifier and estimable unadjusted output remain accessible. |
+| Non-Gaussian native MR or an unverifiable observed bank | Both new methods require verified Gaussian replay. The fit retains its native methods and estimates. |
+| No winner, absent clinical coordinate, unusable scale or insufficient finite roots | Reasons apply to the affected target and method. The complement follows the selected identity. A zero observed complement MR count excludes both calibrated complement intervals. |
+| Historical fit lacking a stored two-term IJ scale | Verified observed-bank replay can recover a missing IJ scale. Calibrated ordinary uses the clinical influence norm with the same MR numerator. |
+
+The implementation keeps the ordered native candidate family and its exact duplicate rows. Gaussian subject multipliers drive both MR terms with target-specific usable denominators. Inner perturbations center at the immediate parent for the child-selected identity. The centered two-term IJ uses full-subject finite-bank subtraction with the existing positive-count fallbacks. Calibrated ordinary uses the ordinary influence norm. Both invert signed type-1 quantiles. Optional near-duplicate pruning stays off.
+
+| Bank rung | Observed | Calibration parents | Inner draws shared across parents |
+|:---|---:|---:|---:|
+| A | 2,000 | 500 | 500 |
+| B | 5,000 | 1,000 | 5,000 |
+| C | 10,000 | 4,000 | 10,000 |
+
+At B, each required calibrated ordinary endpoint in both targets needs eight finite diagnostic endpoints and eight finite paired refinements. The single-endpoint SD and absolute mean paired change must each be at most 5% of the fitted ordinary SE. Both ends must pass for a two-sided request. Calibrated IJ has a separate supporting status. Above-target intervals at C are retained. The measures describe numerical repeatability on one fixed dataset. An eight-chain SD does not certify an endpoint's error or selective coverage.
+
+## Implementation and checkpoint identity
+
+The installed namespace binds the CI adapter to the five canonical replay modules shipped under `inst/mr-exp/`. The precision code uses those same private helpers. The installed package locates these resources in its library from any working directory.
+
+The ten-file manifest, `source-identity.csv`, records both the reviewed source hashes and fingerprints of executable definitions. The installed package verifies all ten groups of definitions and the bytes of all five shipped numerical modules against that manifest. For the verified code, it reproduces the historical numerical identity. Checkpoint keys also include the clinical coordinates and influences, subject order, saved native settings and ordered family, bank sizes, streams, repetition and recorded runtime. The postprocessing functions have a separate SHA-256 fingerprint. Changing the requested endpoints does not change the numerical key.
+
+The installed public entry point reused all 25 Cox checkpoints per fit, including the reserved ninth reporting stream at C. Changed stream assignments and altered influence columns were rejected before generating banks. The older continuous numerical files use a different, eleven-source identity. The installed entry point declined that numerical resume and preserved the files. The saved continuous diagnostic and reporting records still supported all three read-only assessments.
+
+\newpage
+
+## Verification against the saved analyses
+
+The preassigned reporting chains from the earlier worked Cox analysis supplied the following HRs for treatment 1 versus treatment 0. DINA selected age below 55 (92 subjects). GRF selected meno at most 0 and grade at most 2 (59 subjects). The complements contained 88 and 121 subjects. These outcomes came from the same simulated trial. The installed package read the stored log-HR estimates and endpoints.
+
+| Learner | Target | MR HR | Calibrated ordinary 95% CI | Precision | Calibrated IJ 95% CI | Precision |
+|:---|:---|---:|:---|:---|:---|:---|
+| DINA | Selected | 0.835 | 0.427–1.501 | above target | 0.549–1.825 | above target |
+| DINA | Complement | 0.786 | 0.462–1.400 | above target | 0.464–1.381 | above target |
+| GRF | Selected | 1.430 | 0.591–3.502 | met | 0.637–3.691 | met |
+| GRF | Complement | 0.785 | 0.452–1.293 | met | 0.439–1.326 | above target |
+
+The DINA calibrated ordinary lower-endpoint SDs were 5.56% and 5.10% of the respective ordinary SEs. Both upper endpoints met the goal. For GRF both calibrated ordinary endpoints in both targets passed. Supporting calibrated IJ passed both endpoints for the GRF subgroup only. All eight calibrated intervals remained available.
+
+The fresh-session integration script passed 40 checks in an empty working directory using only the isolated installation. With 128 observed draws, 96 parents and 80 shared inner draws, the installed Cox examples agreed with the original native and calibrated estimates and limits within $4.9\times10^{-15}$. The explicit refresh on those same banks agreed exactly across all 80 entries. The data-frame calls reused each stored native learner and reproduced the original 80 values exactly. The input fits, family memberships, subject order and caller RNG state were preserved.
+
+Saved HR and MD records from both learners gave 96 reporting rows over lower, upper and two-sided requests. For 288 diagnostic endpoint rows with archived comparisons, precision statuses, available counts and paired counts matched. Numerical discrepancies were at most $4.9\times10^{-15}$. All 72 OR, IRR and MD display values in separate archive-based checks matched exactly. Inspection and numerical resume were tested with bank generation and checkpoint writes disabled. All 150 pre-existing checkpoint files were byte-identical after testing. Every one of the 125 protected native R files also matched its frozen baseline. No new learner fit, full precision run or coverage campaign was needed.
+
+## Reproduce the integration checks
+
+Set the shell variables and library path on the first page. The following reads a stored Cox result. The validation scripts can run from an empty directory with the same installed library. The optional scratch argument enables verification against the original numerical checkpoints.
+
+```bash
+studies="$repo/development_experimental/learner_ci_2026-12-03"
+api="$studies/package_api_2026-12-04"
+coxs="$studies/cox_application_2026-12-04"
+out="$repo/dev/scratch/package_api_20261204/review-checks"
+mkdir -p "$out" "$repo/dev/scratch/package_api_20261204/work"
+cd "$repo/dev/scratch/package_api_20261204/work"
+Rscript --vanilla "$api/installed_example.R" inspect "$coxs" DINA two-sided
+Rscript --vanilla "$api/check_installed.R" "$lib" "$studies" "$out" "$repo/dev/scratch"
+Rscript --vanilla "$api/check_display.R" "$lib" "$studies" "$out/display_checks.csv"
+Rscript --vanilla "$api/check_data_call.R" "$lib" "$coxs/inputs" "$out/data_calls.csv"
+```
+
+Run `installed_example.R calibrate <fit.rds>` for ordinary saved-fit calibration. Its `precision <fit.rds> <checkpoint-dir> <stream-group> <workers>` mode explicitly launches or resumes computation. The earlier Cox checkpoint root uses group 3 for DINA and group 4 for GRF with master seed 20261204.
+
+The package implementation is at commit `1e16e596`. The staged installation passed temporary- and final-location checks with R 4.6.2. Targeted `R CMD check` returned *Status: OK*, covering dependencies, namespace, code, S3 consistency, Rd usage and cross-references. It skipped full tests, examples, vignette builds and the manual. The focused checks above ran separately. The full check log is in `results/package_check.txt`. Preflight had 128 logical CPUs and 211 GiB available RAM. Independent checks used one numerical-library thread per process. Report rendering is nonexecuting.
