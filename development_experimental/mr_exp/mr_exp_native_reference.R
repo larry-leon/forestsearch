@@ -141,7 +141,7 @@ mr_exp_native_two_term_se <- function(mr, block, options = list()) {
 # Tabulate the native estimates and limits on the internal coefficient scale.
 # The original fitted object retains all native field, joint and optional
 # diagnostics. Normal one-sided bounds use the same native center and SE.
-mr_exp_native_intervals <- function(analysis, spec, members, native_reason) {
+mr_exp_native_intervals <- function(analysis, spec, members, native_reason, fixed_ordinary = NULL) {
   mr <- analysis[["mr_inference"]]
   options <- analysis$args_call_all$mr_inference_args
   pieces <- getFromNamespace(".fs_mr_pieces", "forestsearch")
@@ -170,7 +170,12 @@ mr_exp_native_intervals <- function(analysis, spec, members, native_reason) {
     center <- work(naive$est)
     se <- num(block$debiased$se_wald)
     naive_note <- note
-    if (is.null(naive) && length(members[[target]]) >= 6L && !is.null(spec)) {
+    if (is.null(naive) && !is.null(fixed_ordinary)) {
+      # A fixed-fit bank refresh already has the ordinary clinical result,
+      # including its unavailable reason if the reporting set could not be fit.
+      saved <- fixed_ordinary[fixed_ordinary$target == target, , drop = FALSE]
+      stopifnot(nrow(saved) == 1L, identical(saved$method, "Naive unadjusted"))
+    } else if (is.null(naive) && length(members[[target]]) >= 6L && !is.null(spec)) {
       # Identification can succeed when MR is disabled or refused. Use the
       # package's native unadjusted clinical estimator for those observed rows.
       pc <- tryCatch(pieces(analysis$df.est[members[[target]], , drop = FALSE], spec),
@@ -183,7 +188,8 @@ mr_exp_native_intervals <- function(analysis, spec, members, native_reason) {
     }
     limits <- bounds(center, se)
     if (!is.null(naive)) limits[3:4] <- c(work(naive$lower), work(naive$upper))
-    rows[[length(rows) + 1L]] <- row(target, "Naive unadjusted", center, limits, naive_note)
+    rows[[length(rows) + 1L]] <- if (is.null(naive) && !is.null(fixed_ordinary)) saved else
+      row(target, "Naive unadjusted", center, limits, naive_note)
 
     deb <- block$debiased
     center <- work(deb$est)
@@ -235,7 +241,8 @@ mr_exp_native_intervals <- function(analysis, spec, members, native_reason) {
 # The calibration caller checks the reconstructed draw winners (when saved),
 # both bias terms, usable counts, MR centers and IJ scales against the stored
 # results before using a recovered bank. The original fit is always returned.
-mr_exp_native_from_fit <- function(fit, observed_bank = NULL, mr_inference_args = NULL) {
+mr_exp_native_from_fit <- function(fit, observed_bank = NULL, mr_inference_args = NULL,
+                                   context_only = FALSE) {
   if (!inherits(fit, "forestsearch") ||
       !isTRUE(fit$subgroup_method %in% c("dina", "grf")))
     stop("A saved DINA or GRF forestsearch fit is required.", call. = FALSE)
@@ -286,6 +293,10 @@ mr_exp_native_from_fit <- function(fit, observed_bank = NULL, mr_inference_args 
                   reselection_default = ns$.fs_mr_reselection_from_focus(fit$sg_focus, engine = "effect"),
                   selection_rule_default = config$selection_rule,
                   mr_inference_args = config$mr_inference_args, seedit = config$seedit)
+  if (context_only) {
+    out$context <- context
+    return(out)
+  }
   if (attach_mr) {
     # The caller explicitly requested a new MR run on this saved selection.
     # Execute the same DINA/GRF native MR hook on the retained candidate table.
@@ -311,6 +322,8 @@ mr_exp_native_from_fit <- function(fit, observed_bank = NULL, mr_inference_args 
   if (length(count) != 1L || !is.finite(count) || count <= 0)
     return(defer("The saved native MR draw count is unavailable."))
   if (is.null(observed_bank)) {
+    if (isTRUE(fit[["mr_precision_explicit_bank"]]))
+      return(defer("This native MR result used an explicit precision bank. Supply its original observed_bank."))
     seed <- config$mr_inference_args$seed
     if (is.null(seed)) seed <- config$seedit
     if (is.null(seed))

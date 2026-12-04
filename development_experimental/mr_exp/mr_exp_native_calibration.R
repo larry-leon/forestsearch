@@ -61,6 +61,12 @@ mr_exp_native_calibration_fit <- function(df, candidates, selected_members, spec
 # working-scale floor, including equality. General size/neighborhood/Pareto
 # options delegate to the same native selector used in the original MR run.
 mr_exp_native_learner_selector <- function(fit, admission, settings, neighborhood) {
+  # Avoid retaining the caller's observation and calibration banks through
+  # unevaluated promises when saving a completed analysis with its selector.
+  force(fit)
+  force(admission)
+  force(settings)
+  force(neighborhood)
   select <- getFromNamespace(".fs_mr_select", "forestsearch")
   floor <- admission$effect_floor
   rule <- settings$reselection
@@ -87,7 +93,7 @@ mr_exp_native_calibration <- function(df, candidates, spec, selected_members, ad
                                       mr, star, inner, observed_bank=NULL,
                                       effect_neighborhood=.10, include_complement=TRUE,
                                       keep_winners=FALSE, assembled=NULL, subject_id=rownames(df),
-                                      strict_bank=FALSE, mr_inference_args=list()) {
+                                      strict_bank=FALSE, mr_inference_args=list(), clinical_fit=NULL) {
   conditioning <- "Native MR conditional on the realized learner candidate family"
   out <- list(intervals=mr_exp_native_calibration_rows(mr, NA_character_, ncol(star),
                                                        include_complement),
@@ -108,8 +114,10 @@ mr_exp_native_calibration <- function(df, candidates, spec, selected_members, ad
   }
   star <- mr_exp_mr_calibration_validate_bank(star, "star", length(ids), 20L)
   inner <- mr_exp_mr_calibration_validate_bank(inner, "inner", length(ids), 2L)
-  fit <- mr_exp_native_calibration_fit(df, candidates, selected_members, spec, assembled,
-                                       ids, include_complement)
+  fit <- clinical_fit
+  if (is.null(fit))
+    fit <- mr_exp_native_calibration_fit(df, candidates, selected_members, spec, assembled,
+                                         ids, include_complement)
   h <- mr$selected_index
   out$winner <- h
   out$fit <- fit

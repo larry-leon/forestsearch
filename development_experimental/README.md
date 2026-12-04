@@ -47,6 +47,10 @@ The interval table is on the coefficient scale (e.g. log HR). Each row identifie
 
 On a new data call the wrapper enables Gaussian MR and the induced complement by default. Supply `mr_inference_args` as in the native API and `calibration = list(outer_draws = 500L, inner_draws = 500L, seed = 1L)` to control the new banks. On an eligible saved fit originally made without MR, supply a nonempty `mr_inference_args` list to request native MR explicitly. Saved MR fits use their original options. The integration calibrates the native MR estimator conditional on the realized learner family. Full discovery replay has its own entry points below. The [runnable examples](learner_ci_2026-12-03/examples.R) and [versioned report](learner_ci_2026-12-03/REPORT_DINA_GRF_native_CI_integration_2026-12-03_v01.qmd) cover support, numerical checks and deferrals.
 
+### Numerical precision on one fitted analysis
+
+Source `mr_exp_application_precision.R` and call `mr_exp_application_precision(fit, checkpoint_dir, workers)` to estimate the numerical SD of a single lower bound on the native coefficient scale. The helper holds the learner, clinical fits and realized family fixed. It independently regenerates the observed, parent and shared inner banks for eight repetitions per evaluated configuration, then returns one independently seeded reporting analysis. Inspect `final_intervals` for the one-sided bound and its target-specific precision status. The [runnable example](learner_ci_2026-12-03/application_precision_2026-12-04/example.R) also reads the two saved analyses and reproduces just their reporting chains.
+
 ## Learned-identifier replay
 
 The [v02 joint replay report](joint_replay_2026-12-03/REPORT_DINA_GRF_joint_replay_2026-12-03_v02.qmd) covers the Cox DINA and GRF extensions. The [v01 report](joint_replay_2026-12-03/REPORT_DINA_GRF_joint_replay_2026-12-03_v01.qmd) covers the initial joint engine and parametric Gaussian and binomial DINA fits.
