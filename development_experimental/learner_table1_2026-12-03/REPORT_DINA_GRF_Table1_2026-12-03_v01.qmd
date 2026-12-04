@@ -1,0 +1,215 @@
+---
+title: "One-sided lower bounds after GRF and DINA subgroup selection"
+subtitle: "Completed production campaign | Table 1 simulation study"
+date: "2026-12-03"
+date-format: "MMMM D, YYYY"
+format:
+  pdf:
+    pdf-engine: pdflatex
+    documentclass: article
+    papersize: letter
+    fontsize: 10pt
+    geometry: margin=0.85in
+    colorlinks: true
+    keep-tex: false
+---
+
+
+## Table 1. GRF selected subgroup
+
+Both learners analyzed the same 10,000 independently generated trials at each gap (30,000 paired trials overall). The columns report each gap separately.
+
+| Quantity | $k=-1$ | $k=0$ | $k=+1$ |
+|:---|---:|---:|---:|
+| *Selection probability (%)* |  |  |  |
+| Biomarker positive ($g_1$, $n=60$) | 15.1 | 48.7 | 82.8 |
+| Age $\leq 65$ ($g_2$, $n=100$) | 48.4 | 35.4 | 9.6 |
+| Other selected subgroup | 36.5 | 15.9 | 7.7 |
+| Mean selected size | 87.2 | 83.4 | 67.0 |
+| *Bias* |  |  |  |
+| Unadjusted | 1.1 | 1.5 | 0.83 |
+| MR | 0.11 | 0.25 | -0.074 |
+| *Lower-bound coverage (%)* |  |  |  |
+| Unadjusted | 89.2 | 88.8 | 91.8 |
+| MR-IJ normal | 99.8 | 99.7 | 99.9 |
+| Calibrated IJ | 93.5 | 93.4 | 94.2 |
+| Calibrated ordinary | 94.3 | 94.4 | 94.9 |
+| *Mean distance below unadjusted estimate* |  |  |  |
+| Unadjusted | 3.6 | 3.8 | 4.2 |
+| MR-IJ normal | 7.1 | 7.3 | 7.8 |
+| Calibrated IJ | 4.5 | 4.8 | 4.8 |
+| Calibrated ordinary | 4.7 | 5.2 | 5.2 |
+
+At $k=-1,0,+1$, respectively, GRF selected a subgroup in 10,000, 9,994, 10,000 trials. No subgroup was selected in 0, 6, 0 trials. Analysis errors accounted for 0, 0, 0 further trials.
+
+At $k=0$, unadjusted bias was 1.5 and MR bias was 0.25. Selection of $g_1$ was 15.1% at $k=-1$ and 82.8% at $k=+1$. Calibrated IJ coverage across the three gaps was 93.5%, 93.4%, 94.2%. Monte Carlo standard errors for the available selected-subgroup coverage estimates range from 0.03 to 0.32 percentage points.
+
+\newpage
+
+## Table 2. DINA selected subgroup
+
+| Quantity | $k=-1$ | $k=0$ | $k=+1$ |
+|:---|---:|---:|---:|
+| *Selection probability (%)* |  |  |  |
+| Biomarker positive ($g_1$, $n=60$) | 15.1 | 48.6 | 82.7 |
+| Age $\leq 65$ ($g_2$, $n=100$) | 48.4 | 35.4 | 9.6 |
+| Other selected subgroup | 36.5 | 15.9 | 7.7 |
+| Mean selected size | 87.2 | 83.5 | 67.1 |
+| *Bias* |  |  |  |
+| Unadjusted | 1.1 | 1.5 | 0.83 |
+| MR | 0.12 | 0.28 | -0.062 |
+| *Lower-bound coverage (%)* |  |  |  |
+| Unadjusted | 89.2 | 88.8 | 91.8 |
+| MR-IJ normal | 99.8 | 99.8 | 99.8 |
+| Calibrated IJ | 93.4 | 93.5 | 94.4 |
+| Calibrated ordinary | 94.3 | 94.6 | 95.0 |
+| *Mean distance below unadjusted estimate* |  |  |  |
+| Unadjusted | 3.6 | 3.8 | 4.2 |
+| MR-IJ normal | 7.2 | 7.3 | 7.8 |
+| Calibrated IJ | 4.5 | 4.8 | 4.8 |
+| Calibrated ordinary | 4.7 | 5.2 | 5.2 |
+
+At $k=-1,0,+1$, respectively, DINA selected a subgroup in 10,000, 9,986, 9,999 trials. No subgroup was selected in 0, 14, 1 trials. Analysis errors accounted for 0, 0, 0 further trials.
+
+At $k=0$, unadjusted bias was 1.5 and MR bias was 0.28. Selection of $g_1$ was 15.1% at $k=-1$ and 82.7% at $k=+1$. Calibrated IJ coverage across the three gaps was 93.4%, 93.5%, 94.4%. Monte Carlo standard errors for the available selected-subgroup coverage estimates range from 0.04 to 0.32 percentage points.
+
+\newpage
+
+## Trial design and native analysis
+
+A trial has 400 subjects. The fixed strata $(X_1,X_2)=(1,1),(1,0),(0,1),(0,0)$ contain 20, 40, 80 and 260 subjects, respectively. Half of every stratum is assigned treatment by random permutation. Each subject contributes $Y=A\gamma(X)+\varepsilon$, with independent $\varepsilon\sim N(0,100)$. With $\tau=\sqrt{8}$, the respective stratum effects are
+$$
+8,\quad 2+1.5\tau\max(k,0),\quad 3+1.25\tau\max(-k,0),\quad 1.
+$$
+The mean differences in $g_1=\{X_1=1\}$ and $g_2=\{X_2=1\}$ are therefore $4+\tau\max(k,0)$ and $4+\tau\max(-k,0)$. Each learner searches on both observed covariates. Only the scoring step uses $\gamma$.
+
+**Learners.** Each trial refits both native learners and uses clinical mean-difference ranking (`maxeff`), a zero clinical-effect floor, an inclusive minimum of 60 subjects and the native tie order. Optional near-duplicate pruning is off. Both learners receive unchanged $Y$ and $A$, with `adverse_outcome=TRUE` to report treated minus control.
+
+DINA uses a Gaussian identity-link fit with a linear baseline, logistic propensity and two balanced cross-fitting folds. Its depth-two search uses single cuts and the 0.1 to 0.9 pair cutpoint grid. The candidate's mean oriented discovery score must be nonnegative before clinical ranking. A whole-cohort winner has an empty complement.
+
+GRF uses frontier selection, depth two, fixed propensity 0.5, 2,000 causal trees, 500 nuisance trees and no tuning. Native single cuts use type-7 deciles and paired cuts use the 0.2, 0.4, 0.6 and 0.8 quantiles, with candidate size at most 399. The global gate opens when any size-qualified candidate has a nonnegative doubly robust control-minus-treated discovery score on the internally negated outcome. Clinical ranking then includes eligible candidates that individually missed that discovery threshold.
+
+**Inference.** The native `mr_exp_forestsearch_ci()` analysis conditions on each learner's realized candidate family within a trial. Discovery is fitted anew across trials. The observed Gaussian bank has 2,000 draws, with 500 outer and 500 inner draws for calibration. Both calibrated methods use shared banks and the same MR numerator. Selection is replayed within this realized family, and the complement follows the chosen identity. The calculation preserves both MR terms and the centered two-term IJ, target-specific usable sets and denominators, child-selected immediate-parent centering, finite-bank variance subtraction and fallback, ordinary influence-norm studentization, and signed type-1 calibration quantiles.
+
+\newpage
+
+## Interpretation and checks
+
+Membership equality identifies $g_1$ and $g_2$ even when the learner supplies multiple labels for the same subjects. All other returned memberships count as “Other selected subgroup.” Selection probabilities use every completed attempt in this edition, including errors and no selection. Mean size conditions on a returned subgroup.
+
+For each selected set $H$, its true effect $\beta_H$ averages the fixed subject-level $\gamma(X_i)$ over $H$. The complement uses its own subjects and truth. Bias averages each finite point estimate minus that target's truth. Nominal 95% lower-bound coverage counts $L\leq\beta_H$ among trials with both a finite one-sided `lower_95` and truth. Distance averages the unadjusted estimate minus $L$ within trials returning both. This reference estimate applies to all four methods, including MR-centered bounds. A missing upper endpoint leaves eligibility for lower-bound scoring unchanged. An analysis error, empty target or unavailable method contributes to the appropriate nonreturn counts.
+
+Within each gap and learner the Monte Carlo standard error for coverage or selection probability is $100\sqrt{\hat p(1-\hat p)/m}$ percentage points, with $m$ valid trials. Bias, mean size and distance use the sample standard deviation divided by $\sqrt{m}$. A coverage estimate of 0% or 100% gives a zero plug-in standard error in a finite sample. Trials are independent across replicate IDs. The paired learner analyses share their trial data, so an uncertainty estimate for their difference would require the within-trial covariance.
+
+### Configuration check
+
+| Learner | Family rows | Distinct sets | $g_1$ rows | $g_2$ rows | Winner size | Min. roots |
+|:--------|-------:|-------:|-------:|-------:|-------:|-------:|
+| GRF | 8 | 6 | 2 | 1 | 60 | 500 |
+| DINA | 21 | 6 | 3 | 3 | 60 | 500 |
+
+The separate fixed-seed check retained the 60-subject candidate in both learners and matched all native clinical estimates to raw treated-minus-control contrasts within 5.3e-15. Reconstructed discovery scores agreed within 8.9e-16. Both targets returned all four one-sided lower bounds on this check. The aggregation check exercises method-specific missingness, coverage at equality, signed distances, selection errors and rejection of partial final exports.
+
+These simulations characterize the declared two-biomarker Gaussian trial design and the native within-trial family conditioning. Different families, other outcome types, or calibration that reselects discovery candidates under perturbation require their own evaluation.
+
+\newpage
+
+## Valid trials by reporting target
+
+Each entry is the exact number of trials contributing to the indicated table cell. Columns within a learner follow the gap order $-1,0,+1$.
+
+### Selected subgroup
+
+| Metric | GRF $-1$ | GRF $0$ | GRF $+1$ | DINA $-1$ | DINA $0$ | DINA $+1$ |
+|:---------------------------|-------:|-------:|-------:|-------:|-------:|-------:|
+| Unadjusted bias | 10000 | 9994 | 10000 | 10000 | 9986 | 9999 |
+| MR bias | 10000 | 9994 | 10000 | 10000 | 9986 | 9999 |
+| Unadjusted coverage | 10000 | 9994 | 10000 | 10000 | 9986 | 9999 |
+| MR-IJ normal coverage | 10000 | 9994 | 10000 | 10000 | 9986 | 9999 |
+| Calibrated IJ coverage | 10000 | 9994 | 10000 | 10000 | 9986 | 9999 |
+| Calibrated ordinary coverage | 10000 | 9994 | 10000 | 10000 | 9986 | 9999 |
+| Unadjusted distance | 10000 | 9994 | 10000 | 10000 | 9986 | 9999 |
+| MR-IJ normal distance | 10000 | 9994 | 10000 | 10000 | 9986 | 9999 |
+| Calibrated IJ distance | 10000 | 9994 | 10000 | 10000 | 9986 | 9999 |
+| Calibrated ordinary distance | 10000 | 9994 | 10000 | 10000 | 9986 | 9999 |
+
+### Induced complement
+
+| Metric | GRF $-1$ | GRF $0$ | GRF $+1$ | DINA $-1$ | DINA $0$ | DINA $+1$ |
+|:---------------------------|-------:|-------:|-------:|-------:|-------:|-------:|
+| Unadjusted bias | 10000 | 9994 | 10000 | 10000 | 9986 | 9999 |
+| MR bias | 10000 | 9994 | 10000 | 10000 | 9986 | 9999 |
+| Unadjusted coverage | 10000 | 9994 | 10000 | 10000 | 9986 | 9999 |
+| MR-IJ normal coverage | 10000 | 9994 | 10000 | 10000 | 9986 | 9999 |
+| Calibrated IJ coverage | 10000 | 9994 | 10000 | 10000 | 9986 | 9999 |
+| Calibrated ordinary coverage | 10000 | 9994 | 10000 | 10000 | 9986 | 9999 |
+| Unadjusted distance | 10000 | 9994 | 10000 | 10000 | 9986 | 9999 |
+| MR-IJ normal distance | 10000 | 9994 | 10000 | 10000 | 9986 | 9999 |
+| Calibrated IJ distance | 10000 | 9994 | 10000 | 10000 | 9986 | 9999 |
+| Calibrated ordinary distance | 10000 | 9994 | 10000 | 10000 | 9986 | 9999 |
+
+The full-precision summary records total nonreturns and missing results among trials with a selected subgroup. Selection-probability denominators and the denominator for mean size are the attempted and selected counts in the main tables' accompanying text, respectively.
+
+\newpage
+
+## Supporting results for the induced complement
+
+Effects and distances use the outcome's original mean-difference scale. Coverage is a percentage. An empty complement has no true mean difference.
+
+| Metric | GRF $-1$ | GRF $0$ | GRF $+1$ | DINA $-1$ | DINA $0$ | DINA $+1$ |
+|:---------------------------|-------:|-------:|-------:|-------:|-------:|-------:|
+| Unadjusted bias | -0.27 | -0.40 | -0.21 | -0.27 | -0.40 | -0.21 |
+| MR bias | -0.021 | -0.026 | 0.038 | -0.024 | -0.033 | 0.036 |
+| Unadjusted coverage | 97.4 | 98.1 | 96.8 | 97.4 | 98.1 | 96.8 |
+| MR-IJ normal coverage | 99.7 | 99.8 | 99.8 | 99.7 | 99.9 | 99.8 |
+| Calibrated IJ coverage | 94.9 | 94.5 | 94.6 | 95.2 | 94.4 | 94.5 |
+| Calibrated ordinary coverage | 94.9 | 94.4 | 94.3 | 95.0 | 94.5 | 94.3 |
+| Unadjusted distance | 1.9 | 1.9 | 1.8 | 1.9 | 1.9 | 1.8 |
+| MR-IJ normal distance | 3.3 | 3.1 | 3.2 | 3.3 | 3.1 | 3.2 |
+| Calibrated IJ distance | 1.7 | 1.6 | 1.7 | 1.7 | 1.6 | 1.7 |
+| Calibrated ordinary distance | 1.7 | 1.6 | 1.6 | 1.7 | 1.6 | 1.6 |
+
+### Trials whose lower bound covered the target truth
+
+Divide each count by its corresponding coverage denominator in the preceding section.
+
+| Selected subgroup | GRF $-1$ | GRF $0$ | GRF $+1$ | DINA $-1$ | DINA $0$ | DINA $+1$ |
+|:---------------------------|-------:|-------:|-------:|-------:|-------:|-------:|
+| Unadjusted | 8923 | 8878 | 9178 | 8923 | 8869 | 9177 |
+| MR-IJ normal | 9981 | 9969 | 9989 | 9977 | 9962 | 9983 |
+| Calibrated IJ | 9347 | 9337 | 9424 | 9340 | 9334 | 9442 |
+| Calibrated ordinary | 9433 | 9430 | 9488 | 9429 | 9445 | 9501 |
+
+| Complement | GRF $-1$ | GRF $0$ | GRF $+1$ | DINA $-1$ | DINA $0$ | DINA $+1$ |
+|:---------------------------|-------:|-------:|-------:|-------:|-------:|-------:|
+| Unadjusted | 9737 | 9807 | 9681 | 9737 | 9799 | 9680 |
+| MR-IJ normal | 9974 | 9978 | 9984 | 9974 | 9972 | 9982 |
+| Calibrated IJ | 9492 | 9441 | 9456 | 9520 | 9430 | 9452 |
+| Calibrated ordinary | 9486 | 9439 | 9428 | 9498 | 9432 | 9428 |
+
+\newpage
+
+## Reproducing the tables
+
+The trial analysis uses forestsearch 0.5.0 and grf 2.6.1. The native integration commit is `dac424ea` on `experimental/mr-development`. The trial runner and scoring scripts are at `8821b4b4`. The study directory is `development_experimental/learner_table1_2026-12-03/`.
+
+The controller assigns a distinct L'Ecuyer-CMRG data stream to each gap and replicate from master seed 681203. For each learner and key, `learner_table1_seeds()` supplies separate seeds for fitting, observed MR multipliers and calibration. Each trial worker uses one numerical-library thread, with GRF capped at two threads. Checkpoints appear atomically after both learner records for an ID are complete. Resumption reuses completed IDs. Returned no-selection and error records are retained.
+
+From the repository root, these commands run the saved checks, launch or resume production, and aggregate the completed campaign.
+
+```bash
+study=development_experimental/learner_table1_2026-12-03
+Rscript --vanilla "$study/check_aggregation.R"
+env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  _R_CHECK_LIMIT_CORES_=TRUE Rscript "$study/check_configuration.R"
+bash "$study/run.sh" launch 28
+bash "$study/run.sh" status
+# After all 30,000 paired trial records are present:
+bash "$study/finish.sh" final --downloads
+```
+
+Pass `results/production_records.rds` and a fresh output directory to `aggregate.R` to reproduce the tables. Run `build_report.py --edition final` with that directory as `--input`.
+
+The downloadable review ZIP includes each table's contributing-trial counts with the full-precision estimates. The supporting export includes `table_grf.qmd` and `table_dina.qmd` for manuscript inclusion. Under `results/`, `selection.csv` records all selection dispositions, `summary.csv` records estimates, valid-trial counts and Monte Carlo standard errors for both targets, `availability.csv` counts finite lower bounds and covered trials by target and method, and `nonreturns.csv` records the reason and count for each missing result. `production_settings.csv` and `configuration_check.csv` record the native settings and small-check results.
+
+*Edition v01, 2026-12-03.*
