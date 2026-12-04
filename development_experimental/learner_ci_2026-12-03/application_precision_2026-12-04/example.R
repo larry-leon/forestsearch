@@ -34,7 +34,7 @@ if (action == "inspect") {
     streams <- mr_exp_precision_streams(20261204L, group)[[9L]]
     stopifnot(identical(streams, final$streams))
     banks <- mr_exp_precision_banks(fixed$subject_id, sizes, streams)
-    result <- do.call(mr_exp_precision_chain, c(list(fixed = fixed), banks))
+    result <- do.call(mr_exp_precision_chain, c(list(fixed = fixed, streams = streams), banks))
     stopifnot(identical(result$intervals, final$analysis$intervals),
               identical(result$calibration$states, final$analysis$calibration$states))
     show_bounds(final$intervals)

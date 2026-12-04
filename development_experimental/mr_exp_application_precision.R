@@ -42,7 +42,7 @@ mr_exp_precision_banks <- function(subject_id, sizes, streams) {
 # Include both clinical data and the ordered influence columns in the key.
 # A checkpoint from another selection, implementation or RNG plan is rejected.
 mr_exp_precision_provenance <- function(fixed) {
-  paths <- c("R/fs_mr_inference.R", "development_experimental/mr_exp_application_chain.R",
+  paths <- c("R/fs_mr_inference.R", "R/fs_mr_inference_methods.R", "R/fs_mr_field_uniform.R", "development_experimental/mr_exp_application_chain.R",
              "development_experimental/mr_exp_application_precision.R",
              "development_experimental/mr_exp_forestsearch_ci.R",
              file.path("development_experimental/mr_exp", paste0(c(
@@ -53,7 +53,7 @@ mr_exp_precision_provenance <- function(fixed) {
   hash <- function(x) digest::digest(x, algo = "sha256", serializeVersion = 2L)
   list(clinical_sha256 = hash(fixed$clinical), subject_sha256 = hash(fixed$subject_id),
        analysis_sha256 = hash(list(options, fixed$original_fit$grp.consistency$out_sg$candidates,
-                                  fixed$original_fit$df.est)),
+                                  fixed$context, fixed$original_fit$mr_inference$settings)),
        source_sha256 = setNames(vapply(paths, function(path)
            digest::digest(file = path, algo = "sha256"), ""), paths),
        R = R.version.string, forestsearch = as.character(utils::packageVersion("forestsearch")),
@@ -96,14 +96,15 @@ mr_exp_precision_records <- function(analysis, fixed, sizes) {
   intervals
 }
 
-mr_exp_precision_summary <- function(chains) {
+mr_exp_precision_summary <- function(chains, endpoint = "lower_95") {
+  endpoint <- match.arg(endpoint, c("lower_95", "upper_95", "lower_95_two_sided", "upper_95_two_sided"))
   keys <- c("fit", "rung", "target", "method")
   groups <- split(chains, interaction(chains[keys], drop = TRUE))
   do.call(rbind, unname(lapply(groups, function(g) {
     g <- g[order(g$rep), ]
     stopifnot(identical(as.integer(g$rep), seq_len(8L)))
-    ok <- is.finite(g$lower_95)
-    y <- g$lower_95[ok]
+    ok <- is.finite(g[[endpoint]])
+    y <- g[[endpoint]][ok]
     se <- unique(g$ordinary_se)
     stopifnot(length(se) == 1L)
     previous <- switch(as.character(g$rung[1L]), A = NA_character_, B = "A", C = "B")
@@ -111,7 +112,7 @@ mr_exp_precision_summary <- function(chains) {
     if (!is.na(previous)) {
       p <- chains[chains$fit == g$fit[1L] & chains$rung == previous &
                     chains$target == g$target[1L] & chains$method == g$method[1L], ]
-      delta <- g$lower_95 - p$lower_95[match(g$rep, p$rep)]
+      delta <- g[[endpoint]] - p[[endpoint]][match(g$rep, p$rep)]
       delta <- delta[is.finite(delta)]
     }
     change <- if (length(delta)) mean(delta) else NA_real_
@@ -170,10 +171,8 @@ mr_exp_precision_study <- function(fits, stream_groups, workers, checkpoint_dir,
     }
     start <- proc.time()[["elapsed"]]
     banks <- mr_exp_precision_banks(fixed[[fit]]$subject_id, sizes, seed)
-    result <- do.call(mr_exp_precision_chain, c(list(fixed = fixed[[fit]]), banks))
-    # This returned selector closes over the working calibration environment,
-    # which contains the three large matrices. The analysis stores the full
-    # parent states; fixed native settings and stream states recreate selection.
+    result <- do.call(mr_exp_precision_chain, c(list(fixed = fixed[[fit]], streams = seed), banks))
+    # The selector can be reconstructed from the retained native fit and controls.
     result$calibration$selector <- NULL
     result$calibration$bank_streams <- seed
     result$calibration$bank_origins <- c(observed = "stream start", outer = "first substream",

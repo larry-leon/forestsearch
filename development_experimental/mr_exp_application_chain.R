@@ -56,7 +56,8 @@ mr_exp_precision_prepare <- function(saved_fit) {
             class = "mr_exp_precision_fixed")
 }
 
-mr_exp_precision_chain <- function(fixed, observed, star, inner, keep_winners = FALSE) {
+mr_exp_precision_chain <- function(fixed, observed, star, inner, keep_winners = FALSE,
+                                   streams = NULL) {
   stopifnot(inherits(fixed, "mr_exp_precision_fixed"), is.logical(keep_winners),
             length(keep_winners) == 1L, !is.na(keep_winners))
   engine <- environment(mr_exp_forestsearch_ci)
@@ -76,6 +77,17 @@ mr_exp_precision_chain <- function(fixed, observed, star, inner, keep_winners = 
   # and Gaussian bank generator are locally rebound. No namespace is changed.
   ns <- asNamespace("forestsearch")
   ns$.fs_preserve_rng()
+  # The optional native field draws auxiliary Gaussian arrays. Starting the
+  # native routine in the recorded observed stream also fixes its RNG kind.
+  # The three explicit matrices alone determine both new calibrated methods.
+  field <- identical(fixed$context$mr_inference_args$ci_method, "field")
+  if (field && !is.null(streams)) {
+    stream <- streams$observed
+    if (!is.integer(stream) || length(stream) != 7L || is.na(stream[1L]) ||
+        stream[1L] %% 100L != 7L)
+      stop("A native field refresh needs its observed L'Ecuyer-CMRG stream.", call. = FALSE)
+    assign(".Random.seed", stream, envir = .GlobalEnv)
+  }
   scope <- new.env(parent = ns)
   local_native <- function(name) {
     f <- get(name, ns, inherits = FALSE)
@@ -137,6 +149,10 @@ mr_exp_precision_chain <- function(fixed, observed, star, inner, keep_winners = 
     subject_id = ids, clinical_fit = clinical)))
   calibrated$bank_sizes <- c(observed = ncol(observed), outer = ncol(star), inner = ncol(inner))
   calibrated$bank_origins <- c(observed = "supplied", outer = "supplied", inner = "supplied")
+  if (field)
+    calibrated$native_field_stream <- list(start = streams$observed,
+      origin = if (is.null(streams)) "caller RNG" else "observed stream",
+      native_seed = context$mr_inference_args$seed, seedit = context$seedit)
   list(analysis = analysis, members = fixed$members, subject_id = ids,
        intervals = engine$combine_intervals(native, calibrated$intervals),
        native_mr_added = FALSE, native_mr_refreshed = TRUE, native_mr_reason = NULL,
