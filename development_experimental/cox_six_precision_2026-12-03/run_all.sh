@@ -16,7 +16,7 @@ from pathlib import Path
 import sys
 r=Path(sys.argv[1]); n=int(sys.argv[2])
 low=3007 if n==5000 else 15007
-assert all((r/'checkpoints'/f'{i:04d}.rds').is_file() for i in range(low,3*n+7))
+sys.exit(0 if all((r/'checkpoints'/f'{i:04d}.rds').is_file() for i in range(low,3*n+7)) else 1)
 PY
     then
       bash "$study/run_stage.sh" "$n" "$run"

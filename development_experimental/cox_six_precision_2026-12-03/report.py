@@ -15,6 +15,17 @@ def table(header,rows):
     return "\n".join(["| "+" | ".join(header)+" |",
         "|:---|"+"---:|"*(len(header)-1),*["| "+" | ".join(map(str,row))+" |" for row in rows]])
 
+def supplementary_table(rows):
+    def tex(row):
+        return " & ".join(str(value).replace("%",r"\%") for value in row)+r" \\"
+    lines=["```{=latex}",r"\begin{center}\small",r"\renewcommand{\arraystretch}{1.12}",
+           r"\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}",r"\toprule",
+           tex(["Quantity","Unadj.","Sim.","Shifted","IJ","Cal. IJ","Cal. ord."]),r"\midrule"]
+    for i,row in enumerate(rows):
+        if i in (4,9,14,22):lines.append(r"\midrule")
+        lines.append(tex(row))
+    return "\n".join(lines+[r"\bottomrule\end{tabular*}\end{center}","```"])
+
 def front(title,subtitle):
     return f'''---
 title: "{title}"
@@ -25,6 +36,8 @@ format:
   pdf:
     pdf-engine: xelatex
     latex-auto-install: false
+    header-includes:
+      - \\usepackage{{booktabs}}
     fontsize: 10pt
     geometry: margin=0.78in
 ---
@@ -144,7 +157,7 @@ def generate(folder,n,baseline=None):
                 rows.append([label,*[fmt(met(q,k,method,target)*(100 if q in COVER else 1)) for method in METHOD]])
             rows.append(["Two-sided intervals available",*[f"{int(met('two_coverage',k,method,target,field='available')):,}" for method in METHOD]])
             rows.append(["Two-sided intervals covering",*[f"{int(met('two_coverage',k,method,target,field='sum')):,}" for method in METHOD]])
-            s+=table(["Quantity","Unadj.","Sim.","Shifted","IJ","Cal. IJ","Cal. ord."],rows)
+            s+=supplementary_table(rows)
             s+="\n\nThe available count and Monte Carlo SE for every cell, and the corresponding Gaussian reference, are in metrics.csv.\n"
         (folder/f"SUPPLEMENT_{target}_{n}_per_gap.qmd").write_text(s)
 

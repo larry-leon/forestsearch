@@ -1,0 +1,128 @@
+---
+title: "Lower confidence bounds after screening six Cox subgroups"
+subtitle: "Precision extension · 5,000 attempted fitted datasets per gap"
+date: "2026-12-03"
+date-format: long
+format:
+  pdf:
+    pdf-engine: xelatex
+    latex-auto-install: false
+    header-includes:
+      - \usepackage{booktabs}
+    fontsize: 10pt
+    geometry: margin=0.78in
+---
+
+## Selected-subgroup results
+
+The fitted trials returned no subgroup in 4.36, 29.5, 11.6% at $k=-1,0,+1$, respectively. Conditional on reporting, the calibrated ordinary lower bound covered in 4,467/4,782, 3,270/3,524, 4,164/4,422 cases. Its Monte Carlo SEs were 0.359, 0.436, 0.353 percentage points.
+
+**Table 1.** Maximal effect with screening in 400 subjects.
+
+| Quantity | $k=-1$ | $k=0$ | $k=+1$ |
+|:---|---:|---:|---:|
+| *Selection probability (%)* |  |  |  |
+| Biomarker positive ($g_1$, $n=60$) | 12.3 / 13.7 | 27.8 / 28.3 | 69.8 / 70.3 |
+| Age $\leq 65$ ($g_2$, $n=100$) | 39.6 / 40.3 | 23.1 / 22.8 | 7.34 / 7.42 |
+| Biomarker negative, age $\leq 65$ ($g_5$, $n=80$) | 41.7 / 39.8 | 10.3 / 11.8 | 6.82 / 7 |
+| Mean selected size | 89.8 / 89.5 | 103 / 101 | 75.5 / 75 |
+| *Bias* |  |  |  |
+| Unadjusted | 0.158 / 0.185 | 0.313 / 0.342 | 0.187 / 0.208 |
+| MR | −0.00614 / 0.0148 | 0.0715 / 0.0922 | −0.00157 / 0.00889 |
+| *Lower-bound coverage (%)* |  |  |  |
+| Unadjusted | 88.6 / 87.4 | 81.1 / 80.3 | 89.1 / 88.5 |
+| Original IJ | 99.8 / 99.8 | 99.7 / 99.7 | 99.8 / 99.8 |
+| Calibrated ordinary | 94.3 / 93.4 | 93.7 / 92.8 | 94.1 / 94.2 |
+| *Mean distance below unadjusted estimate* |  |  |  |
+| Unadjusted | 0.452 / 0.472 | 0.453 / 0.479 | 0.511 / 0.536 |
+| Original IJ | 0.843 / 0.878 | 0.822 / 0.865 | 0.907 / 0.948 |
+| Calibrated ordinary | 0.643 / 0.669 | 0.727 / 0.761 | 0.728 / 0.765 |
+
+Entries give Gaussian reference / fitted Cox. Selection probabilities use all attempted trials. Size and bias average over the identity selected, conditional on identification and point availability. Coverage and distance additionally require the relevant bound. Bias and distance are log hazard ratios. Lower bounds are nominally 95%.
+
+\newpage
+
+## Coverage, direction of error and precision
+
+**Table 2.** Fitted-Cox lower-bound coverage (%), conditional on the reporting target being available. Both targets follow the same winning subgroup.
+
+| Method | $k=-1$ | $k=0$ | $k=+1$ |
+|:---|---:|---:|---:|
+| *Selected* |  |  |  |
+| Unadjusted | 87.4 | 80.3 | 88.5 |
+| Simultaneous | 96.2 | 94.2 | 97 |
+| MR-shifted simultaneous | 98.1 | 97.6 | 98.1 |
+| Original IJ | 99.8 | 99.7 | 99.8 |
+| Calibrated IJ | 91.7 | 87.9 | 91.7 |
+| Calibrated ordinary | 93.4 | 92.8 | 94.2 |
+| *Complement* |  |  |  |
+| Unadjusted | 96.8 | 97.3 | 96.3 |
+| Simultaneous | 99.3 | 99.6 | 99.1 |
+| MR-shifted simultaneous | 98 | 98 | 97.9 |
+| Original IJ | 99.7 | 99.7 | 99.8 |
+| Calibrated IJ | 94.5 | 94.2 | 94.5 |
+| Calibrated ordinary | 94.8 | 94.8 | 94.9 |
+
+The ordinary-calibrated lower bounds moved closer to the unadjusted estimate than the original IJ by 0.209, 0.105, 0.182 log-hazard-ratio units on average. The unshifted simultaneous bounds had mean deductions of 0.642, 0.65, 0.727, compared with 0.669, 0.761, 0.765 for calibrated ordinary. Translating the simultaneous bound to the MR center gave deductions of 0.813, 0.899, 0.926. These comparisons keep the reporting scale fixed.
+
+On the same reported trials, ordinary minus IJ calibrated lower coverage was 1.76, 4.88, 2.51 percentage points (paired SEs 0.208, 0.363, 0.235). At the true tie, calibrated IJ covered 87.9% and original IJ covered 99.7%. The original IJ and calibrated IJ use different critical values.
+
+Selected-subgroup two-sided coverage with ordinary calibration was 90.7, 95.6, 92.4%. The lower endpoint exceeded its target in 3.37, 3.97, 3.01%, and the upper endpoint fell below it in 5.9, 0.426, 4.55%. For the induced complement, ordinary two-sided coverage was 94.6, 93.9, 93.9% and the corresponding calibrated IJ figures were 93.7, 92.8, 93.5%. The supplements give each method’s upper-bound coverage, both tail errors, and endpoint distances.
+
+\newpage
+
+## What was held fixed
+
+The three gaps index the original fixed survival designs. The four biomarker-by-age strata contain 20, 40, 80 and 260 subjects, with exactly balanced treatment allocation. The event baseline is 0.035 and independent censoring has rate 0.025, with follow-up to the earlier time. Population treatment-only Cox partial-likelihood roots score the selected subgroup and its induced complement. Larger coefficients indicate greater treatment hazard. At the tie the biomarker-positive and younger subgroups have the same population hazard ratio of 1.48.
+
+Each clinical analysis receives observed data and its three supplied banks. The six eligible subgroups have 60, 100, 340, 300, 80 and 260 subjects. The winner has the largest fitted treatment coefficient among those at or above $\Phi^{-1}(0.95)s_g$. The native Cox DFBETAs are centered within the eight stratum-by-treatment types and multiplied by $\sqrt{n_a/(n_a-1)}$. Their joint cross-product gives the trial-specific covariance. Thresholds use the resulting ordinary SEs and stay fixed throughout that trial’s resampling. All six candidates can re-enter at each layer.
+
+The two MR terms, for the reselected and fixed identities, use the same target-specific successful draws. The original centered IJ residual includes both terms. The observed bank has 5,000 subject-Gaussian columns. A separate 5,000-draw inner bank is shared across 1,000 first-layer states. Both calibrated procedures use the same corrected numerator centered at the immediate parent’s coefficient for the child-selected reporting coordinate. Signed type-1 quantiles use either the child IJ scale or the corresponding fitted influence norm. Successful positive finite-bank corrected IJ has priority, followed by positive raw IJ and the ordinary fitted scale. Simultaneous critical values use separate six-coordinate subgroup and complement families.
+
+### Attempts, streams and availability
+
+| Quantity | $k=-1$ | $k=0$ | $k=+1$ |
+|:---|---:|---:|---:|
+| Attempted | 5,000 | 5,000 | 5,000 |
+| Successfully analyzed | 5,000 | 5,000 | 5,000 |
+| Analysis failure | 0 | 0 | 0 |
+| Identified | 4,782 | 3,524 | 4,422 |
+| All six intervals, subgroup | 4,782 | 3,524 | 4,422 |
+| All six intervals, complement | 4,782 | 3,524 | 4,422 |
+
+Original 1,000-trial Monte Carlo SEs for calibrated ordinary lower coverage were 0.858, 0.942, 0.837 percentage points. At this milestone they are 0.359, 0.436, 0.353. The milestones share trials, so their point estimates are correlated. Observed calibrated ordinary lower coverage remained below 95% at all three gaps.
+
+The historical 3,000 production streams were retained. The six reserved preflight streams correspond to labels 1001 and 1002 at each gap. Production resumes at label 1003. New stream indices start at 3007 and end at 15,006 for this milestone. Every estimate gives equal weight to individual reportable trials. The reference column uses the archived ideal Gaussian integration. These fitted trials quantify the joint effect of fitting, estimating covariance and finite-bank calibration. They cannot apportion discrepancies among those components.
+
+\newpage
+
+## Variance sources and numerical checks
+
+| Quantity | $k=-1$ | $k=0$ | $k=+1$ |
+|:---|---:|---:|---:|
+| *Selected* |  |  |  |
+| Usable observed inner draws | 22,567,524 | 15,273,224 | 20,145,707 |
+| Successful first-layer states | 4,513,099 | 3,054,546 | 4,029,612 |
+| States changing the winner | 1,644,464 | 1,175,395 | 1,030,197 |
+| Usable IJ roots | 4,513,099 | 3,054,546 | 4,029,612 |
+| Usable ordinary roots | 4,513,099 | 3,054,546 | 4,029,612 |
+| Observed raw IJ fallback | 0 | 0 | 0 |
+| Observed ordinary fallback | 0 | 0 | 0 |
+| Child raw IJ fallback | 0 | 0 | 0 |
+| Child ordinary fallback | 0 | 0 | 0 |
+| *Complement* |  |  |  |
+| Usable observed inner draws | 22,567,524 | 15,273,224 | 20,145,707 |
+| Successful first-layer states | 4,513,099 | 3,054,546 | 4,029,612 |
+| States changing the winner | 1,644,464 | 1,175,395 | 1,030,197 |
+| Usable IJ roots | 4,513,099 | 3,054,546 | 4,029,612 |
+| Usable ordinary roots | 4,513,099 | 3,054,546 | 4,029,612 |
+| Observed raw IJ fallback | 0 | 0 | 0 |
+| Observed ordinary fallback | 0 | 0 | 0 |
+| Child raw IJ fallback | 0 | 0 | 0 |
+| Child ordinary fallback | 0 | 0 | 0 |
+
+All original analysis sources were checked against their frozen hashes. Generation and inference for historical stream 1 reproduced its saved fields. Scoring the original 3,000 records recovered their full-precision point, coverage, paired, and selection summaries. Every reported trial has a unique stream index and gap/replicate pair. Statistical failures stay in the attempted denominator. Two-sided cover counts were also checked directly from interval endpoints. Individual operating-characteristic SEs use the empirical standard deviation divided by the square root of the available trial count. Paired SEs use within-trial differences on common records.
+
+The full-precision CSVs distinguish absence of a winner from unavailability following identification. Coverage numerators are in the sum column of metrics.csv. Source-specific counts, transition frequencies, retained MR terms and common-availability results accompany both milestones. The loader records warnings propagated by the clinical interface. Warnings suppressed inside the native Cox fit cannot be enumerated retrospectively.
+
+Across completed extension stages through this milestone, monitored production took 50.4 minutes. The peak sampled aggregate proportional memory was 45.7 GiB; the configured maximum was 76 dataset workers, one BLAS/OpenMP thread each. This excludes the original 3,000-trial campaign and subsequent scoring and rendering.

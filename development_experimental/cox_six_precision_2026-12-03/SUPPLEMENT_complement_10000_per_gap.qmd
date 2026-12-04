@@ -1,0 +1,150 @@
+---
+title: "Fitted-Cox interval comparisons"
+subtitle: "Complement target · 10,000 attempts per gap"
+date: "2026-12-03"
+date-format: long
+format:
+  pdf:
+    pdf-engine: xelatex
+    latex-auto-install: false
+    header-includes:
+      - \usepackage{booktabs}
+    fontsize: 10pt
+    geometry: margin=0.78in
+---
+
+## Design $k=-1$
+
+Columns denote unadjusted, simultaneous, MR-shifted simultaneous, original IJ, calibrated IJ and calibrated ordinary. L1 and U1 are separate one-sided 95% bounds. L2 and U2 are endpoints of a two-sided 95% interval. Signed distances are center minus lower endpoint or upper endpoint minus center, calculated within trial. Effect quantities use the log-hazard-ratio scale.
+
+```{=latex}
+\begin{center}\small
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Quantity & Unadj. & Sim. & Shifted & IJ & Cal. IJ & Cal. ord. \\
+\midrule
+Unadjusted estimate & 0.127 & 0.127 & 0.127 & 0.127 & 0.127 & 0.127 \\
+MR estimate & 0.15 & 0.15 & 0.15 & 0.15 & 0.15 & 0.15 \\
+Unadjusted bias & −0.0289 & −0.0289 & −0.0289 & −0.0289 & −0.0289 & −0.0289 \\
+MR bias & −0.00569 & −0.00569 & −0.00569 & −0.00569 & −0.00569 & −0.00569 \\
+\midrule
+Lower coverage (\%) & 96.8 & 99.3 & 98.1 & 99.7 & 94.8 & 95.1 \\
+Upper coverage (\%) & 93 & 98.2 & 98.5 & 99.8 & 94.3 & 94.6 \\
+Two-sided coverage (\%) & 95 & 98.9 & 98.3 & 100 & 94.1 & 94.7 \\
+Lower endpoint above truth (\%) & 1.46 & 0.261 & 0.909 & 0.0209 & 2.84 & 2.7 \\
+Upper endpoint below truth (\%) & 3.55 & 0.868 & 0.805 & 0.0105 & 3.07 & 2.59 \\
+\midrule
+One-sided lower & −0.118 & −0.204 & −0.18 & −0.308 & −0.108 & −0.104 \\
+One-sided upper & 0.371 & 0.458 & 0.481 & 0.608 & 0.399 & 0.404 \\
+Two-sided lower & −0.164 & −0.245 & −0.221 & −0.396 & −0.16 & −0.154 \\
+Two-sided upper & 0.418 & 0.498 & 0.521 & 0.695 & 0.445 & 0.452 \\
+Two-sided width & 0.582 & 0.742 & 0.742 & 1.09 & 0.605 & 0.605 \\
+\midrule
+L1 distance from raw & 0.244 & 0.33 & 0.307 & 0.435 & 0.235 & 0.231 \\
+U1 distance from raw & 0.244 & 0.331 & 0.355 & 0.481 & 0.272 & 0.278 \\
+L2 distance from raw & 0.291 & 0.371 & 0.348 & 0.522 & 0.286 & 0.28 \\
+U2 distance from raw & 0.291 & 0.371 & 0.394 & 0.569 & 0.319 & 0.325 \\
+L1 distance from MR & 0.267 & 0.353 & 0.33 & 0.458 & 0.258 & 0.254 \\
+U1 distance from MR & 0.221 & 0.308 & 0.331 & 0.458 & 0.249 & 0.255 \\
+L2 distance from MR & 0.314 & 0.394 & 0.371 & 0.545 & 0.309 & 0.303 \\
+U2 distance from MR & 0.268 & 0.348 & 0.371 & 0.545 & 0.295 & 0.302 \\
+\midrule
+Two-sided intervals available & 9,567 & 9,567 & 9,567 & 9,567 & 9,567 & 9,567 \\
+Two-sided intervals covering & 9,087 & 9,459 & 9,403 & 9,564 & 9,001 & 9,061 \\
+\bottomrule\end{tabular*}\end{center}
+```
+
+The available count and Monte Carlo SE for every cell, and the corresponding Gaussian reference, are in metrics.csv.
+
+\newpage
+
+## Design $k=0$
+
+Columns denote unadjusted, simultaneous, MR-shifted simultaneous, original IJ, calibrated IJ and calibrated ordinary. L1 and U1 are separate one-sided 95% bounds. L2 and U2 are endpoints of a two-sided 95% interval. Signed distances are center minus lower endpoint or upper endpoint minus center, calculated within trial. Effect quantities use the log-hazard-ratio scale.
+
+```{=latex}
+\begin{center}\small
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Quantity & Unadj. & Sim. & Shifted & IJ & Cal. IJ & Cal. ord. \\
+\midrule
+Unadjusted estimate & 0.115 & 0.115 & 0.115 & 0.115 & 0.115 & 0.115 \\
+MR estimate & 0.141 & 0.141 & 0.141 & 0.141 & 0.141 & 0.141 \\
+Unadjusted bias & −0.047 & −0.047 & −0.047 & −0.047 & −0.047 & −0.047 \\
+MR bias & −0.0208 & −0.0208 & −0.0208 & −0.0208 & −0.0208 & −0.0208 \\
+\midrule
+Lower coverage (\%) & 97.2 & 99.5 & 98 & 99.7 & 94.1 & 94.7 \\
+Upper coverage (\%) & 92.7 & 97.9 & 98.3 & 99.8 & 93.1 & 94 \\
+Two-sided coverage (\%) & 95 & 98.8 & 98 & 99.9 & 92.8 & 93.8 \\
+Lower endpoint above truth (\%) & 1.31 & 0.185 & 1.14 & 0.0285 & 3.59 & 3.05 \\
+Upper endpoint below truth (\%) & 3.69 & 0.998 & 0.898 & 0.0713 & 3.59 & 3.14 \\
+\midrule
+One-sided lower & −0.144 & −0.235 & −0.209 & −0.318 & −0.123 & −0.126 \\
+One-sided upper & 0.373 & 0.466 & 0.492 & 0.599 & 0.398 & 0.414 \\
+Two-sided lower & −0.194 & −0.279 & −0.252 & −0.406 & −0.175 & −0.179 \\
+Two-sided upper & 0.423 & 0.508 & 0.534 & 0.687 & 0.444 & 0.464 \\
+Two-sided width & 0.617 & 0.786 & 0.786 & 1.09 & 0.619 & 0.643 \\
+\midrule
+L1 distance from raw & 0.259 & 0.35 & 0.324 & 0.432 & 0.237 & 0.241 \\
+U1 distance from raw & 0.259 & 0.351 & 0.377 & 0.485 & 0.283 & 0.3 \\
+L2 distance from raw & 0.308 & 0.393 & 0.367 & 0.52 & 0.289 & 0.294 \\
+U2 distance from raw & 0.308 & 0.393 & 0.419 & 0.573 & 0.329 & 0.349 \\
+L1 distance from MR & 0.285 & 0.376 & 0.35 & 0.459 & 0.263 & 0.267 \\
+U1 distance from MR & 0.233 & 0.325 & 0.351 & 0.459 & 0.257 & 0.273 \\
+L2 distance from MR & 0.335 & 0.419 & 0.393 & 0.546 & 0.316 & 0.32 \\
+U2 distance from MR & 0.282 & 0.367 & 0.393 & 0.546 & 0.303 & 0.323 \\
+\midrule
+Two-sided intervals available & 7,014 & 7,014 & 7,014 & 7,014 & 7,014 & 7,014 \\
+Two-sided intervals covering & 6,663 & 6,931 & 6,871 & 7,007 & 6,510 & 6,580 \\
+\bottomrule\end{tabular*}\end{center}
+```
+
+The available count and Monte Carlo SE for every cell, and the corresponding Gaussian reference, are in metrics.csv.
+
+\newpage
+
+## Design $k=1$
+
+Columns denote unadjusted, simultaneous, MR-shifted simultaneous, original IJ, calibrated IJ and calibrated ordinary. L1 and U1 are separate one-sided 95% bounds. L2 and U2 are endpoints of a two-sided 95% interval. Signed distances are center minus lower endpoint or upper endpoint minus center, calculated within trial. Effect quantities use the log-hazard-ratio scale.
+
+```{=latex}
+\begin{center}\small
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Quantity & Unadj. & Sim. & Shifted & IJ & Cal. IJ & Cal. ord. \\
+\midrule
+Unadjusted estimate & 0.138 & 0.138 & 0.138 & 0.138 & 0.138 & 0.138 \\
+MR estimate & 0.158 & 0.158 & 0.158 & 0.158 & 0.158 & 0.158 \\
+Unadjusted bias & −0.0309 & −0.0309 & −0.0309 & −0.0309 & −0.0309 & −0.0309 \\
+MR bias & −0.0109 & −0.0109 & −0.0109 & −0.0109 & −0.0109 & −0.0109 \\
+\midrule
+Lower coverage (\%) & 96.4 & 99.1 & 97.9 & 99.8 & 94.4 & 94.7 \\
+Upper coverage (\%) & 92.7 & 97.7 & 98 & 99.8 & 93.1 & 93.6 \\
+Two-sided coverage (\%) & 94.1 & 98.7 & 98 & 99.9 & 93.1 & 93.5 \\
+Lower endpoint above truth (\%) & 1.8 & 0.285 & 1.09 & 0.0456 & 3.04 & 2.93 \\
+Upper endpoint below truth (\%) & 4.11 & 1.01 & 0.911 & 0.0569 & 3.91 & 3.6 \\
+\midrule
+One-sided lower & −0.104 & −0.188 & −0.168 & −0.288 & −0.0935 & −0.0942 \\
+One-sided upper & 0.379 & 0.465 & 0.485 & 0.604 & 0.403 & 0.411 \\
+Two-sided lower & −0.15 & −0.229 & −0.209 & −0.373 & −0.143 & −0.143 \\
+Two-sided upper & 0.426 & 0.504 & 0.524 & 0.689 & 0.448 & 0.457 \\
+Two-sided width & 0.575 & 0.733 & 0.733 & 1.06 & 0.591 & 0.6 \\
+\midrule
+L1 distance from raw & 0.241 & 0.326 & 0.306 & 0.426 & 0.231 & 0.232 \\
+U1 distance from raw & 0.241 & 0.327 & 0.347 & 0.466 & 0.265 & 0.273 \\
+L2 distance from raw & 0.288 & 0.366 & 0.346 & 0.511 & 0.281 & 0.281 \\
+U2 distance from raw & 0.288 & 0.366 & 0.386 & 0.551 & 0.31 & 0.319 \\
+L1 distance from MR & 0.261 & 0.346 & 0.326 & 0.446 & 0.251 & 0.252 \\
+U1 distance from MR & 0.221 & 0.307 & 0.327 & 0.446 & 0.245 & 0.253 \\
+L2 distance from MR & 0.308 & 0.386 & 0.366 & 0.531 & 0.301 & 0.301 \\
+U2 distance from MR & 0.268 & 0.346 & 0.366 & 0.531 & 0.29 & 0.299 \\
+\midrule
+Two-sided intervals available & 8,781 & 8,781 & 8,781 & 8,781 & 8,781 & 8,781 \\
+Two-sided intervals covering & 8,262 & 8,667 & 8,605 & 8,772 & 8,171 & 8,208 \\
+\bottomrule\end{tabular*}\end{center}
+```
+
+The available count and Monte Carlo SE for every cell, and the corresponding Gaussian reference, are in metrics.csv.
