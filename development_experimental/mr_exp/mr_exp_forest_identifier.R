@@ -69,7 +69,7 @@ mr_exp_forest_event_counts <- function(data,candidates,treatment,event,d0.min=10
 
 # Assemble the two coordinates associated with each identity using the native
 # influence fits. Structurally unavailable complements carry missing columns.
-mr_exp_forest_fit <- function(data,candidates,spec) {
+mr_exp_forest_fit <- function(data,candidates,spec,subject_id=rownames(data)) {
   native <- asNamespace("forestsearch")
   stopifnot(is.data.frame(data),length(candidates)>0L,!is.null(names(candidates)),
     all(nzchar(names(candidates))),!anyDuplicated(names(candidates)),
@@ -77,6 +77,9 @@ mr_exp_forest_fit <- function(data,candidates,spec) {
       !anyDuplicated(i) && all(i==as.integer(i) & i>=1L & i<=nrow(data)),logical(1))))
   cols <- c(spec$treat.name,spec$outcome.name,spec$event.name,spec$adjust_covariates,spec$offset.name)
   stopifnot(all(cols %in% names(data)),all(complete.cases(data[,cols,drop=FALSE])))
+  subject_id <- as.character(subject_id)
+  stopifnot(length(subject_id)==nrow(data),!anyNA(subject_id),
+            all(nzchar(subject_id)),!anyDuplicated(subject_id))
   G <- length(candidates); all_ids <- seq_len(nrow(data))
   comps <- lapply(candidates,function(i)setdiff(all_ids,i))
   members <- c(unname(candidates),unname(comps))
@@ -107,7 +110,7 @@ mr_exp_forest_fit <- function(data,candidates,spec) {
   list(beta_sub=beta[s],beta_comp=beta[comp],se_sub=se[s],se_comp=se[comp],Psi=Psi,
     covariance=crossprod(Psi),labels=names(candidates),candidates=candidates,
     complement_members=comps,log_scale=asm$log_scale,existence=existence,
-    missing_screen_fit=which(existence[s]=="" & !is.finite(beta[s])))
+    missing_screen_fit=which(existence[s]=="" & !is.finite(beta[s])),subject_id=subject_id)
 }
 
 # Strict first-stage floor and the actual rounded closed-form consistency rule.
@@ -146,24 +149,30 @@ mr_exp_forest_selector <- function(fit,K,focus=c("maxeffCons","maxeff"),effect_f
 # All three banks are explicit. The observed bank is the one used for the
 # native two-term correction; the other banks are the outer states and their
 # common inner draws. The blocked engine recomputes admission at each level.
-mr_exp_forest_layers <- function(fit,selector,observed_bank,star,inner) {
+mr_exp_forest_layers <- function(fit,selector,observed_bank,star,inner,
+                                 discovery=NULL,keep_winners=FALSE) {
   n <- nrow(fit$Psi)
   observed_bank <- mr_exp_mr_calibration_validate_bank(observed_bank,"observed_bank",n,2L)
   star <- mr_exp_mr_calibration_validate_bank(star,"star",n,20L)
   inner <- mr_exp_mr_calibration_validate_bank(inner,"inner",n,2L)
-  h <- selector(matrix(fit$beta_sub,ncol=1))
+  G <- length(fit$beta_sub)
+  joint <- mr_exp_replay_coordinates(fit, discovery, list(observed_bank, star, inner))
+  rows <- joint$selection_rows
+  observation <- matrix(joint$values[rows], ncol=1L,
+                        dimnames=list(colnames(joint$Psi)[rows], NULL))
+  h <- mr_exp_replay_select(selector, observation, G)
   if(is.na(h)) return(list(status="no_observed_winner",winner=h))
   observed <- mr_exp_calibration_bank(fit,matrix(0,n,1),observed_bank,
-                                      select=selector,record_selection=TRUE)
+                                      select=selector,record_selection=TRUE,
+                                      discovery=discovery,keep_winners=TRUE)
   # The blocked calibration-state contract requires two usable inner draws.
   # At the observation, retain the package's separate finite-bank convention:
   # one usable draw still defines the two means; zero usable complement draws
   # leave a fitted complement at its unadjusted center with Wald fallback.
   if(any(c(observed$n_inner_sub,observed$n_inner_comp)<2L)) {
     native <- asNamespace("forestsearch")
-    G <- length(fit$beta_sub)
     increments <- crossprod(fit$Psi,observed_bank)
-    winners <- selector(fit$beta_sub+increments[seq_len(G),,drop=FALSE])
+    winners <- attr(observed, "inner_winners")[,1L]
     for(j in 1:2) {
       suffix <- c("sub","comp")[j]
       if(observed[[paste0("n_inner_",suffix)]]>=2L) next
@@ -185,7 +194,9 @@ mr_exp_forest_layers <- function(fit,selector,observed_bank,star,inner) {
       observed[[paste0("ij_",suffix,"_source")]] <- v$source
     }
   }
-  states <- mr_exp_calibration_bank(fit,star,inner,select=selector,record_selection=TRUE)
+  if (!keep_winners) attr(observed, "inner_winners") <- NULL
+  states <- mr_exp_calibration_bank(fit,star,inner,select=selector,record_selection=TRUE,
+                                    discovery=discovery,keep_winners=keep_winners)
   probs <- c(.95,.05,.975,.025)
   qi <- lapply(list(selected=states$T_sub,complement=states$T_comp),function(x)
     setNames(vapply(probs,function(p)mr_exp_mr_calibration_quantile(x,p),numeric(1)),as.character(probs)))

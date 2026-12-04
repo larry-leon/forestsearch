@@ -30,6 +30,10 @@ analysis$intervals
 
 The integrated clinical path supports two fixed overlapping candidates, unscreened maximum fitted effect, and induced complements. The blocked arithmetic accepts arbitrary candidate counts and column-specific masks. Targeted tests include a three-candidate selection gate, differing usable sets, Cox robust variance and logistic HC3. A separate fixed-grid forest-search entry point now replays the closed-form consistency screen. Its supported settings, boundary differences, Cox/logistic tests and remaining requirements for S4, GRF and DINA are documented in the [identifier status](cox_mr_unequal_2026-12-03/IDENTIFIER_STATUS.md). See `mr_accelerated_calibration_2026-12-03/validate.R` and its saved results. Historical one-term and iterated investigations are inactive. The scalar two-term reference remains available for conformance.
 
+## Learned-identifier replay
+
+The [joint replay report](joint_replay_2026-12-03/REPORT_DINA_GRF_joint_replay_2026-12-03_v01.qmd) documents the supported fits, numerical checks and limitations. Source `mr_exp/mr_exp_forest_identifier.R`, `mr_exp/mr_exp_learner_fit.R`, and the desired `mr_exp/mr_exp_dina_replay.R` or `mr_exp/mr_exp_grf_replay.R` after the calibration helpers above. Use `mr_exp_dina_collect()` or `mr_exp_grf_collect()` to retain the baseline family and inspect observed discovery scores and selection. For regular parametric Gaussian and binomial DINA fits with available discovery derivatives, call `mr_exp_learner_replay(collected, observed_bank, star, inner)`. All three banks have one row per subject in the collector's ID order. Cox DINA and the GRF frontier currently support observed selection only. The [focused checks](joint_replay_2026-12-03/run_checks.sh) include executable examples.
+
 ## Campaign and records
 
 The [unequal-size Cox study](cox_mr_unequal_2026-12-03/README.md) uses 1,000 trials at each of five population contrast gaps. The [report](cox_mr_unequal_2026-12-03/REPORT_Cox_MR_unequal_candidates.pdf) and [numerical records](cox_mr_unequal_2026-12-03/results/) cover both reporting targets. Its production implementation is pinned to `467556d8`.

@@ -1,0 +1,100 @@
+---
+title: "Joint replay of DINA and GRF selection"
+subtitle: "Experimental MR development | 3 December 2026 | Version 01"
+format:
+  pdf:
+    documentclass: article
+    pdf-engine: pdflatex
+    papersize: letter
+    geometry: margin=0.85in
+    fontsize: 10pt
+    latex-auto-install: false
+    colorlinks: true
+    include-in-header:
+      text: |
+        \DeclareUnicodeCharacter{2212}{\ensuremath{-}}
+        \AtBeginDocument{\raggedright}
+execute:
+  enabled: false
+---
+
+## Implementation and scope
+
+Regular Gaussian and binomial DINA fits now support an observed-data analysis from discovery through calibrated multiplier-resampling (MR) intervals for the selected subgroup and its complement. Cox DINA and the GRF frontier have observed-data collectors and replayable selection rules. Practical calibration for those learners stops explicitly because their subject-level discovery contributions remain unresolved.
+
+| Identifier and reporting scale | Discovery rule in replay | Validation on observed data |
+|:---|:---|:---|
+| DINA, mean difference or log odds ratio | Each size-eligible candidate must clear its own harm-oriented discovery floor before clinical-effect ranking. | Native selection, numerical derivatives and two-layer intervals. |
+| DINA, log hazard ratio | Same candidate-specific floor and clinical ranking. | Native selection and zero perturbation. |
+| GRF frontier, log hazard ratio or log odds ratio | A global discovery gate opens clinical ranking over the entire size-qualified family. | Public selection and zero perturbation, with the gate open and closed. |
+
+### Joint perturbation
+
+The experimental bank keeps $2G$ clinical coordinates for $G$ candidates and accepts a separate vector of discovery estimates with subject-by-coordinate contributions. For each draw it projects **the same Gaussian multiplier for a subject** onto every clinical and discovery column. Both parts of the state accumulate the outer increment and then the inner increment. This preserves their fitted cross-covariance. The selector receives separate subgroup-effect and discovery matrices. Only the selected clinical coefficient and its induced complement enter reporting. Clinical-only callers retain the existing one-argument selector.
+
+Subject IDs and discovery coordinate names are checked before joint replay. A bank with row names must match the clinical subject order exactly. An unnamed bank uses that order by position. The baseline rules, cuts and memberships stay fixed. All eligible rules are retained, including distinct rules with the same membership. Optional near-duplicate pruning is off.
+
+### MR and IJ construction
+
+Each usable draw contributes the increment for the child-selected identity and the increment for the fixed parent winner. Both MR terms and the centered two-term infinitesimal jackknife (IJ) use each target's own usable draws. At each level, the reference coefficient is the immediate parent's value for the child's identity and reporting target. Variance resolution retains finite-bank subtraction, then raw IJ and robust fallback as applicable. Calibrated IJ and ordinary robust-SE intervals share the MR numerator and use signed type-1 quantiles. The ordinary studentizer is the norm of the reporting influence column. A parent with no winner has no root. An optional identity trace can still record whether a child reopens its gate.
+
+{{< pagebreak >}}
+
+## DINA on a fitted trial fixture
+
+The fixture uses 180 rows of the saved S4 trial, two baseline indicators and a depth-two search. For this check the Gaussian response was log observed follow-up time, the binary response was the event indicator, and the Cox fit used observed time and event. Gaussian and binary examples used the native non-adverse response orientation. Each fit retained all 24 size-qualified rules before applying a zero discovery floor on the working scale. Clinical ranking used the native effect rule. The highest-ranked selected rule, its membership and its complement matched the native DINA selection path at zero perturbation. Additional checks compared the native ordering for all seven supported focus values.
+
+| Fitted model | Rules passing discovery | Winner (subjects) | Previously rejected winners in 160 draws | Outer states with both IJ roots |
+|:---|---:|:---|---:|---:|
+| Gaussian | 19/24 | 12 (41) | 30 | 57/64 |
+| Binomial | 17/24 | 24 (41) | 25 | 59/64 |
+| Cox | 7/24 | 1 (92) | — | — |
+
+### Meaning and scale of the discovery contribution
+
+For a baseline membership $g$, DINA's oriented discovery estimate is $s\,\bar x_g^\top\hat\beta$, where $s$ is the harm orientation and $\bar x_g$ includes the intercept. Hold the design, subgroup covariate mean and fold assignments fixed. The subject $i$ contribution is the derivative with respect to its unit case weight,
+$s\,\bar x_g^\top\,\partial\hat\beta/\partial w_i$ at $w_i=1$.
+The calculation differentiates the training propensity and outcome fits and the held-out treatment-effect estimating equation, then averages the fold derivatives as in native DINA. The binomial calculation also differentiates the two arm-specific nuisance fits, their combining weights and the resulting offset. The inverse **summed** information supplies the sample-size scaling. The clinical block uses the package's own reporting coefficients and robust subject contributions.
+
+An independent weighted refit perturbed each of the 180 subject weights by $\pm10^{-4}$ across both stages. Maximum absolute discrepancies over all subject–candidate discovery derivatives were $1.34\times10^{-10}$ (Gaussian) and $2.51\times10^{-7}$ (binomial). At unit weights the refitted coefficient vectors agreed with the native fits within $1.67\times10^{-15}$. These checks establish local linearization on the tested regular, full-rank, interior parametric fits. They do not establish coverage or a derivative through a clipping or rank boundary.
+
+### Fitted two-layer results
+
+The end-to-end checks used distinct banks of 32 observed, 64 outer and 32 inner draws. Corrected IJ was available for both observed targets, with 29/32 usable draws for Gaussian DINA and 28/32 for binomial DINA. The table gives two-sided 95% limits from the small-bank examples. Full-precision one- and two-sided limits, MR terms and variance sources are saved in `results/dina_intervals.csv` and `results/dina_observed.csv`.
+
+| Scale and target | MR estimate | Calibrated IJ | Ordinary calibrated MR |
+|:---|---:|:---|:---|
+| Mean difference, subgroup | −0.110 | [−0.425, 0.624] | [−0.479, 0.329] |
+| Mean difference, complement | −0.0415 | [−1.01, 0.582] | [−0.186, 0.204] |
+| Log odds ratio, subgroup | 0.112 | [−2.79, 2.34] | [−2.06, 1.55] |
+| Log odds ratio, complement | 0.226 | [−0.208, 0.970] | [−0.259, 0.888] |
+
+Whole-sample rules have empty complements, making the full-family simultaneous and MR-shifted simultaneous bounds unavailable. The selected-target procedures retain their own usable draws.
+
+{{< pagebreak >}}
+
+## GRF and independent engine checks
+
+**Observed GRF.** On the same 180 subjects, the effect-ranked depth-two frontier retained 15 baseline candidates using menopausal status and grade. With discovery floor zero and clinical floor $\log(0.5)$, three candidates individually passed the discovery gate. In both Cox and logistic examples, the public search and zero-perturbation selector chose candidate 8 (59 subjects, complement 121). Each discovery score and clinical coefficient matched the native candidate table. Raising the discovery floor to $10^6$ yielded no winner while preserving all 15 candidates and their scores. Controlled states exercised a below-threshold clinical winner after another candidate opened the gate, closure and reopening, clinical winner changes, tie order, and the native fallback when every clinical fit fails.
+
+**Synthetic engine arithmetic.** Independently specified scalar selection and subject-wise sums were compared with the blocked implementation using three candidates, 24 subjects, 96 observed draws and 80 outer draws with 60 children each. The constructed discovery and clinical contributions have nonzero cross-covariance. One complement is deliberately unavailable. All observed-bank, outer and inner identities agreed, including diagnostic children of closed parents. Per-target usable counts, both MR terms, IJ variances, signed roots and calibrated interval endpoints agreed.
+
+| Result | DINA rule | GRF rule |
+|:---|---:|---:|
+| Outer winner changes / no winner, out of 80 | 47 / 4 | 38 / 4 |
+| Open child gates among 240 children of four closed parents | 124 | 124 |
+| Parents with fewer usable complement draws | 73 | 76 |
+| Largest absolute root difference | $2.00\times10^{-15}$ | $4.00\times10^{-15}$ |
+| Largest absolute calibrated endpoint difference | $2.22\times10^{-16}$ | $8.88\times10^{-16}$ |
+
+The numerical comparisons cover both IJ and ordinary calibration. These synthetic columns establish engine arithmetic only. Eleven malformed joint inputs were rejected. Sparse-bank checks retained the established observed zero/one-draw fallback and withheld calibration roots with fewer than two usable draws. The existing Cox and logistic fixed-grid tests also passed for maxeff/maxeffCons, including all 64 outer states and 256 inner draws per parent, native observed MR/IJ, and all 12 unscreened method–target rows. No coverage campaign was run.
+
+### Remaining statistical work
+
+Cox DINA needs a subject-weight derivative of the fitted nuisance models, censoring estimates and fold-specific partial-likelihood risk sets. GRF needs a justified joint contribution for each candidate's doubly robust mean that accounts for its out-of-bag nuisance fitting, or a defined conditional learner construction. Survival GRF also uses censoring estimates and a data-dependent restricted mean survival horizon. Raw scores and predictions are insufficient evidence for those derivatives. The validated GRF route is the effect-ranked frontier. Policy-tree replay is outside this implementation.
+
+**Proposed next step.** Implement the Cox DINA risk-set and censoring derivatives for one specified nuisance configuration. Compare them with finite-difference subject-weight refits on a small trial before enabling calibrated Cox replay. For GRF, first specify the variation attributable to the fitted forest and, for survival, the horizon.
+
+### Reproduce
+
+From the repository root, run `bash development_experimental/joint_replay_2026-12-03/run_checks.sh`. The review ZIP retains repository-relative paths for the experimental code, four new checks, the fixed-grid regression and its inputs, and the saved outputs. The forestsearch package sources are required from the authorized checkout. Render this QMD with Quarto using `--no-execute`. The checkout was on `experimental/mr-development` at `f1db74d0` before these unstaged edits.

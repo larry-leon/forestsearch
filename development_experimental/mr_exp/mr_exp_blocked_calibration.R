@@ -22,25 +22,85 @@ mr_exp_block_ij <- function(xi, residual, fallback_se) {
              se=vapply(resolved,'[[',0.,"se"),source=vapply(resolved,'[[',"","source"),n=n)
 }
 
-# Selector receives a candidate-by-draw matrix of perturbed coefficients.
-# It returns one candidate index per draw, or NA for no winner. The pilot uses
-# the existing fixed-family max-effect/first-tie convention at both levels.
+# Reporting coordinates always occupy the first 2G columns: subgroup then
+# induced complement. Optional discovery columns participate only in selection.
+# Entries of both influence matrices are on the estimate scale, so crossprod
+# with one common bank of N(0,1) subject multipliers gives the joint increments.
+mr_exp_replay_coordinates <- function(fit, discovery, banks) {
+  G <- length(fit$beta_sub)
+  values <- c(fit$beta_sub, fit$beta_comp)
+  stopifnot(is.matrix(fit$Psi), G > 0L, length(fit$beta_comp) == G,
+            ncol(fit$Psi) == length(values))
+  if (is.null(discovery)) {
+    return(list(values=values, Psi=fit$Psi, selection_rows=seq_len(G)))
+  }
+  subject_id <- fit$subject_id
+  if (is.null(subject_id)) subject_id <- rownames(fit$Psi)
+  subject_id <- as.character(subject_id)
+  keys <- names(discovery$value)
+  contributions <- discovery$Psi
+  if (length(subject_id) != nrow(fit$Psi) || anyNA(subject_id) ||
+      any(!nzchar(subject_id)) || anyDuplicated(subject_id) ||
+      (!is.null(rownames(fit$Psi)) && !identical(rownames(fit$Psi), subject_id))) {
+    stop("Joint replay requires unique, aligned clinical subject IDs")
+  }
+  if (!is.numeric(discovery$value) || !is.null(dim(discovery$value)) ||
+      !length(keys) || anyNA(keys) || any(!nzchar(keys)) || anyDuplicated(keys) ||
+      any(!is.finite(discovery$value)) || !is.matrix(contributions) ||
+      !is.numeric(contributions) || any(!is.finite(contributions)) ||
+      !identical(rownames(contributions), subject_id) ||
+      !identical(colnames(contributions), keys)) {
+    stop("Discovery estimates and influence columns must be finite, named and subject-aligned")
+  }
+  for (bank in banks) {
+    if (!is.matrix(bank) || !is.numeric(bank) || nrow(bank) != length(subject_id) ||
+        any(!is.finite(bank)) ||
+        (!is.null(rownames(bank)) && !identical(rownames(bank), subject_id))) {
+      stop("Multiplier banks must be finite numeric matrices in clinical subject order")
+    }
+  }
+  list(values=c(values, discovery$value), Psi=cbind(fit$Psi, contributions),
+       selection_rows=c(seq_len(G), 2L * G + seq_along(keys)))
+}
+
+# The selection state contains G subgroup effects followed by optional
+# discovery quantities. The established one-argument selectors still receive
+# just the clinical matrix. Joint selectors receive the two matrices separately.
+mr_exp_replay_select <- function(select, state, G) {
+  if (nrow(state) == G) {
+    winners <- select(state)
+  } else {
+    g <- seq_len(G)
+    winners <- select(state[g, , drop=FALSE], state[-g, , drop=FALSE])
+  }
+  if (!is.atomic(winners) || !is.null(dim(winners)) ||
+      !(is.numeric(winners) || (is.logical(winners) && all(is.na(winners)))) ||
+      length(winners) != ncol(state) ||
+      !all(is.na(winners) | winners %in% seq_len(G))) {
+    stop("Selector must return one candidate index or NA per draw")
+  }
+  winners
+}
+
 mr_exp_calibration_bank <- function(fit, star, inner, ij=TRUE, block=32L,
                                     select=function(x) max.col(t(x),ties.method="first"),
-                                    record_selection=FALSE) {
+                                    record_selection=FALSE, discovery=NULL,
+                                    keep_winners=FALSE) {
   stopifnot(is.matrix(star),is.matrix(inner),nrow(inner)==nrow(fit$Psi),
     nrow(star)==nrow(inner),ncol(star)>0,ncol(inner)>=2,block>=1,
     length(fit$beta_comp)==length(fit$beta_sub))
   G <- length(fit$beta_sub)
-  coords <- c(fit$beta_sub,fit$beta_comp)
+  joint <- mr_exp_replay_coordinates(fit, discovery, list(star, inner))
+  coords <- joint$values
   se <- sqrt(colSums(fit$Psi^2))
-  stopifnot(ncol(fit$Psi)==2L*G)
-  outer <- sweep(crossprod(fit$Psi,star),1,coords,"+")
-  delta <- crossprod(fit$Psi,inner)
-  g <- seq_len(G)
+  outer <- sweep(crossprod(joint$Psi,star),1,coords,"+")
+  delta <- crossprod(joint$Psi,inner)
+  selection_rows <- joint$selection_rows
+  outer_selection <- outer[selection_rows, , drop=FALSE]
+  inner_delta <- delta[selection_rows, , drop=FALSE]
   m <- seq_len(ncol(inner))
-  h <- select(outer[g,,drop=FALSE])
-  stopifnot(length(h)==ncol(star),all(is.na(h) | h %in% g))
+  h <- mr_exp_replay_select(select, outer_selection, G)
+  if (keep_winners) inner_winners <- matrix(NA_integer_, ncol(inner), ncol(star))
   if(record_selection) transitions <- matrix(0,G,G+1L,
     dimnames=list(parent=seq_len(G),child=c(seq_len(G),"none")))
   b <- seq_along(h)
@@ -59,9 +119,12 @@ mr_exp_calibration_bank <- function(fit, star, inner, ij=TRUE, block=32L,
     }
     for(k in seq_along(batch)) {
       j <- batch[k]
+      if(is.na(h[j]) && !keep_winners) next
+      chosen <- mr_exp_replay_select(select, sweep(inner_delta,1,outer_selection[,j],"+"), G)
+      if (keep_winners) inner_winners[,j] <- chosen
+      # A child may reopen a discovery gate at a parent with no winner.
+      # Its identity is diagnostic; that parent has no reporting coordinate.
       if(is.na(h[j])) next
-      chosen <- select(sweep(delta[g,,drop=FALSE],1,outer[g,j],"+"))
-      stopifnot(length(chosen)==length(m),all(is.na(chosen) | chosen %in% g))
       if(record_selection) {
         ids <- replace(chosen,is.na(chosen),G+1L)
         transitions[h[j],] <- transitions[h[j],]+tabulate(ids,nbins=G+1L)
@@ -111,6 +174,7 @@ mr_exp_calibration_bank <- function(fit, star, inner, ij=TRUE, block=32L,
     transitions=transitions, skipped_parents=sum(is.na(h)),
     usable_selected=sum(res$n_inner_sub,na.rm=TRUE),
     usable_complement=sum(res$n_inner_comp,na.rm=TRUE))
+  if (keep_winners) attr(res, "inner_winners") <- inner_winners
   res
 }
 
