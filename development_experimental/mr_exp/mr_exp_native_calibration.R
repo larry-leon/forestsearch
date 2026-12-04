@@ -13,7 +13,8 @@ mr_exp_native_calibration_rows <- function(mr, reason, outer_draws=NA_integer_,
     method=rep(c("calibrated_ij", "calibrated_ordinary"), 2L),
     estimate=rep(c(work(mr), work(mr$complement)), each=2L),
     lower_95=NA_real_, upper_95=NA_real_, lower_95_two_sided=NA_real_,
-    upper_95_two_sided=NA_real_, usable_roots=NA_integer_, outer_draws=as.integer(outer_draws),
+    upper_95_two_sided=NA_real_, observed_usable=NA_integer_, observed_ij_source=NA_character_,
+    usable_roots=NA_integer_, outer_draws=as.integer(outer_draws),
     available=FALSE, reason=as.character(reason))
   if (!include_complement)
     result$reason[result$target == "complement"] <- "Native MR excluded the complement (include_complement=FALSE)."
@@ -125,6 +126,34 @@ mr_exp_native_calibration <- function(df, candidates, spec, selected_members, ad
   targets <- c("selected", "complement")
   refs <- list(selected=mr, complement=mr$complement)
   suffixes <- c(selected="sub", complement="comp")
+  # The stored source can refer to a winner-only scale in another native mode.
+  if (identical(mr$ij_residual, "two_term")) {
+    for (target in targets) {
+      source <- refs[[target]]$debiased$ij_source
+      if (length(source) == 1L)
+        out$intervals$observed_ij_source[out$intervals$target == target] <- source
+    }
+  }
+  usable <- vapply(refs, function(ref) {
+    n <- ref$debiased$ij_draws
+    if (length(n) == 1L && is.numeric(n) && is.finite(n) && n >= 0 && n == floor(n))
+      as.integer(n) else NA_integer_
+  }, integer(1))
+  # Older native fits can store the selected identities without the IJ count.
+  # Native targets use only wins with a fitted selected and fixed coordinate.
+  saved_wins <- mr$reselection$winner
+  if (is.null(observed_bank) && anyNA(usable) && length(saved_wins) &&
+      is.numeric(saved_wins) && is.null(dim(saved_wins)) &&
+      length(mr$settings$draws) == 1L && isTRUE(length(saved_wins) == mr$settings$draws) &&
+      all(is.na(saved_wins) | saved_wins %in% seq_along(fit$labels))) {
+    for (target in targets[is.na(usable)]) {
+      indices <- seq_along(fit$labels) + if (target == "complement") length(fit$labels) else 0L
+      fitted <- is.finite(c(fit$beta_sub, fit$beta_comp)[indices]) &
+                colSums(!is.finite(fit$Psi[, indices, drop=FALSE])) == 0L
+      if (fitted[h]) usable[[target]] <- sum(fitted[saved_wins], na.rm=TRUE)
+    }
+  }
+  out$intervals$observed_usable <- unname(usable[out$intervals$target])
   ij_scale <- vapply(refs, function(ref) mr_exp_native_two_term_se(mr, ref, mr_inference_args), numeric(1))
   recovered <- setNames(rep(NA_real_, length(targets)), targets)
   close <- function(a,b) {
@@ -146,11 +175,11 @@ mr_exp_native_calibration <- function(df, candidates, spec, selected_members, ad
       t <- suffixes[[target]]
       rows <- out$intervals$target == target
       center <- out$intervals$estimate[which(rows)[1]]
+      replay_count <- as.integer(observed[[paste0("n_inner_",t)]])
       mr_matches <- close(center, observed[[paste0("mr_",t)]]) &&
           close(ref$selection_bias, observed[[paste0("bias_",t,"_selection")]]) &&
           close(ref$fixed_bias, observed[[paste0("bias_",t,"_fixed")]]) &&
-          (is.null(ref$debiased$ij_draws) ||
-             close(ref$debiased$ij_draws, observed[[paste0("n_inner_",t)]]))
+          (is.na(usable[[target]]) || close(usable[[target]], replay_count))
       recorded_ij <- ij_scale[[target]]
       ij_mismatch <- length(recorded_ij)==1L && is.finite(recorded_ij) &&
           !close(recorded_ij, observed[[paste0("ij_",t,"_se")]])
@@ -158,6 +187,12 @@ mr_exp_native_calibration <- function(df, candidates, spec, selected_members, ad
         return(defer("The supplied or recovered bank does not reproduce the saved native MR/IJ results."))
       if (!mr_matches)
         out$intervals$reason[rows] <- "The observed-bank two-term MR or usable draws do not reproduce the native target."
+      if (mr_matches && !ij_mismatch)
+        out$intervals$observed_ij_source[rows] <- observed[[paste0("ij_",t,"_source")]]
+      if (mr_matches && is.na(usable[[target]])) {
+        usable[[target]] <- replay_count
+        out$intervals$observed_usable[rows] <- replay_count
+      }
       if (all(is.na(out$intervals$reason[rows])) && ij_mismatch)
         out$intervals$reason[rows & out$intervals$method=="calibrated_ij"] <-
           "The observed-bank two-term IJ scale does not reproduce the native target."
@@ -188,6 +223,7 @@ mr_exp_native_calibration <- function(df, candidates, spec, selected_members, ad
   out$states <- states
   ordinary <- mr_exp_ordinary_roots(fit, states)
   norms <- sqrt(colSums(fit$Psi^2))
+  parent_counts <- list()
   for (i in which(is.na(out$intervals$reason))) {
     target <- out$intervals$target[i]
     ref <- refs[[target]]
@@ -198,8 +234,26 @@ mr_exp_native_calibration <- function(df, candidates, spec, selected_members, ad
     count <- sum(is.finite(root))
     center <- out$intervals$estimate[i]
     out$intervals$usable_roots[i] <- count
+    suffix <- suffixes[[target]]
+    n_inner <- states[[paste0("n_inner_", suffix)]]
+    status <- rep("finite root", length(root))
+    missing <- !is.finite(root)
+    status[missing] <- "nonfinite numerator or studentizer"
+    status[which(missing & n_inner < 2L)] <- "fewer than two usable inner draws"
+    target_center <- if (target == "selected") fit$beta_sub else fit$beta_comp
+    status[missing & !is.finite(target_center[states$selected_index])] <- "unavailable parent target"
+    status[missing & is.na(states$selected_index)] <- "no parent selection"
+    source <- states[[paste0("ij_", suffix, "_source")]]
+    source[is.na(source)] <- "unavailable"
+    tab <- as.data.frame(table(root_status=status, parent_ij_source=source), stringsAsFactors=FALSE)
+    parent_counts[[i]] <- data.frame(target, method=out$intervals$method[i],
+                                      tab[tab$Freq > 0L, , drop=FALSE])
     out$intervals$reason[i] <- if (is.null(ref$debiased)) {
       "The native clinical fit for this reporting target is unavailable."
+    } else if (target == "complement" && is.na(usable[[target]])) {
+      "The observed complement MR usable count cannot be established."
+    } else if (target == "complement" && usable[[target]] == 0L) {
+      "The observed complement has zero usable native MR draws."
     } else if (!is.finite(center)) {
       "The native two-term MR estimate for this target is unavailable."
     } else if (length(scale) != 1L || !is.finite(scale) || scale <= 0) {
@@ -216,5 +270,6 @@ mr_exp_native_calibration <- function(df, candidates, spec, selected_members, ad
       if (out$intervals$available[i]) NA_character_ else "Nonfinite endpoint after calibration on the working scale."
     }
   }
+  out$parent_counts <- do.call(rbind, parent_counts)
   out
 }

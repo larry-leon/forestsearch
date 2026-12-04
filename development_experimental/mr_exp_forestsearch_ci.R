@@ -143,8 +143,21 @@ mr_exp_forestsearch_ci <- local({
         if (saved_fit) inputs$strict_bank <- TRUE
         calibrated <- do.call(mr_exp_native_calibration, inputs)
         calibrated$bank_sizes <- c(observed = ncol(ref$observed_bank),
-                                   outer = outer_size, inner = inner_size)
+                                   outer = ncol(banks$star), inner = ncol(banks$inner))
         calibrated$seed <- seed
+        recorded <- ref$analysis$args_call_all
+        observed_seed <- recorded$mr_inference_args$seed
+        if (is.null(observed_seed)) observed_seed <- recorded$seedit
+        calibrated$bank_seeds <- c(
+          observed = if (is.null(calibration$observed_bank) && length(observed_seed)) observed_seed else NA_integer_,
+          outer = if (is.null(calibration$star)) seed else NA_integer_,
+          inner = if (is.null(calibration[["inner"]])) seed else NA_integer_)
+        # The outer and inner banks use successive L'Ecuyer substreams of seed.
+        # Explicit matrices need no RNG; their generating seeds may be unknown.
+        calibrated$bank_origins <- c(observed = if (!is.null(calibration$observed_bank)) "supplied" else
+          if (saved_fit && !add_mr) "regenerated from saved native seed" else "native",
+          outer = if (is.null(calibration$star)) "first calibration substream" else "supplied",
+          inner = if (is.null(calibration[["inner"]])) "second calibration substream" else "supplied")
         calibrated
       }, error = function(e) unavailable(conditionMessage(e), outer_size))
     }

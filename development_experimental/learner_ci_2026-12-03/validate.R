@@ -163,6 +163,13 @@ for (name in names(examples)) {
   fitted[[name]] <- result
 }
 
+# Reuse just the paired native/scalar checks without rewriting the saved study.
+arguments <- commandArgs(trailingOnly = TRUE)
+if (length(arguments) == 2L && identical(arguments[1L], "--parity-only")) {
+  write.csv(do.call(rbind, parity), arguments[2L], row.names = FALSE)
+  quit(status = 0L)
+}
+
 # Cached learner input uses the existing API. The standalone fitted-object
 # path also reuses an existing MR result, including its specific multiplier law.
 cached <- examples$dina
