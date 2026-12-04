@@ -1,0 +1,59 @@
+---
+title: "DINA and GRF in forestsearch MR inference"
+subtitle: "Development assessment | 3 December 2026 | Version 01"
+format:
+  pdf:
+    documentclass: article
+    pdf-engine: pdflatex
+    papersize: letter
+    geometry: margin=0.85in
+    fontsize: 10pt
+    colorlinks: true
+    include-in-header:
+      text: |
+        \AtBeginDocument{\raggedright}
+execute:
+  enabled: false
+---
+
+Both identifiers pass candidate memberships and clinical effects to the package multiplier-resampling (MR) routines. The experimental calibrated MR and infinitesimal jackknife (IJ) engine can replay selection driven by perturbed clinical coefficients. Its selector has no input for a separately perturbed DINA or GRF discovery score. End-to-end calibrated replay for both learners remains unvalidated.
+
+## Repository state at assessment
+
+The assessment inspected local Git refs and history, the December 3 development handoff, the repository instructions and experimental README, the two package dispatch paths, the calibration engine, and saved validation records. The checkout was `~/Documents/GitHub/forestsearch`. The active branch was `experimental/mr-development`. The index and working tree were clean, including untracked-file checks.
+
+| Local branch | Verified commit at assessment |
+|:-------------|:------------------------------|
+| `experimental/mr-development` | `f1db74d00d4bda830d5ac77fab0dfb224d23ffc5` |
+| `master` | `ee6d47854a86a604992689471a72f95cff67e1b5` |
+
+The two tips matched their locally recorded `origin` tracking refs. There was no local `main` or `origin/main` ref. The experimental tip was 18 commits ahead of `master`, with identical active `R/` trees at the two tips. The master tip matched the protected baseline. Its local reflog recorded an earlier move to `59b37a73` followed by a reset to that baseline.
+
+The handoff identified `5b5e1aa9` as its last reported experimental commit. Git verified nine subsequent commits through the assessed tip. The available record did not establish approval for those nine commits. All ref comparisons used local history. No code changes, tests, or simulations were performed during the assessment.
+
+## How the learners reach package MR
+
+**DINA.** Each candidate receives the mean fitted harm-oriented natural-parameter contrast within its membership. DINA applies a candidate-specific discovery floor, then ranks the survivors using refitted clinical effects and the resolved clinical admission rule. The package MR wrapper reconstructs memberships from that qualifying table. A candidate removed by the discovery floor cannot re-enter through this wrapper. See `R/dina_subgroup.R` (line 751), `R/forestsearch_helpers.R` (line 1522), and `R/forestsearch_main.R` (line 2955).
+
+**GRF.** In effect-ranked frontier mode, the discovery gate is global. For survival, at least one candidate must qualify on the harm-oriented doubly robust score, calculated from control minus treated restricted mean survival. Once the gate opens, the clinical-effect ranking considers the size-qualified family. A candidate that fell below the discovery threshold can therefore win on its clinical effect. The package sends frontier memberships to native MR. The successful GLM frontier exposes subject scores and the fitted forest. The survival frontier computes the scores internally and returns candidate summaries. See `R/grf_main.R` (lines 287–335), `R/grf_subg_harm_glm.R` (line 575), `R/forestsearch_helpers.R` (line 1743), and `R/forestsearch_main.R` (line 3140).
+
+{{< pagebreak >}}
+
+## Calibrated replay and its evidence
+
+For $G$ candidates, the calibration bank accepts $2G$ clinical influence columns, one for each subgroup and induced complement. At both perturbation levels the selector sees only the $G$ subgroup coefficients. Full learner replay still needs a way to represent the discovery scores jointly with those clinical coefficients, along with the memberships on which each gate operates. Some archived sources retain learner scores or candidate ledgers. The archive audit found no active MR consumer and did not validate the contributions’ alignment or scale.
+
+The source and evidence paths below are relative to the repository root.
+
+- **Implementation.** `development_experimental/mr_exp/mr_exp_blocked_calibration.R` (lines 25–96) defines the selector inputs, target-specific usable draws and two-term residual. `development_experimental/mr_exp/mr_exp_mr_calibration.R` (line 164) defines the type-1 quantile. `development_experimental/cox_mr_unequal_2026-12-03/IDENTIFIER_STATUS.md` records the learner-specific gaps.
+- **Fixed-grid replay.** `development_experimental/cox_mr_unequal_2026-12-03/provenance/identifier_tests.txt` records observed-winner agreement with the public Cox and logistic searches and scalar checks of all 64 outer states and their inner selections. Cases include previously rejected candidates re-entering, no winner, sparse usable draws and a missing complement. These checks cover the fixed-grid clinical consistency screen.
+- **Screened Cox precision.** `development_experimental/cox_six_precision_2026-12-03/provenance/status.md` records 10,000 attempted trials at each of three gaps for six fixed candidates. This study supplies evidence for the screened fixed-family analysis. It provides no learned-identifier coverage result.
+- **Historical S4 and archived code.** `development_experimental/cox_s4_maxeffcons_pilot_2026-12-03/README.md` records the open production convention for positive per-arm event minima. The static audit of archived score and ledger fields is in `development_archive/REPORT_unauthorized_R_source_audit_2026-12-02.qmd`. Neither record establishes end-to-end DINA or GRF replay.
+
+## Proposed next steps
+
+1. **Specify the observed-data replay for each learner.** Retain prequalification memberships, stable subject IDs, score direction and thresholds, fold and nuisance-fit provenance, and tie and failure rules. Identify the subject-level contributions needed for joint perturbation, or justify explicitly which fitted learner quantities can be conditioned on. Keep optional near-duplicate pruning off.
+2. **Check small deterministic fixtures before considering a campaign.** Require observed and zero-perturbation agreement with the native identifier. With shared subject-level Gaussian multipliers, compare scalar and blocked replay at both levels. Exercise DINA candidate re-entry, GRF gate closure and reopening, winner changes, and target-specific complement availability. Compare selected identities, usable counts, roots and endpoints.
+3. **Preserve the inference construction.** Retain both MR terms and the original two-term IJ, target-specific usable-draw denominators, immediate-parent centering at the child-selected identity, and its induced complement. Keep the finite-bank variance subtraction and fallback, the ordinary influence-norm studentizer, and signed type-1 calibration quantiles.
+
+The standing instructions are in `AGENTS.md` and `development_experimental/AGENTS.md`. The maintained analysis entry points are in `development_experimental/README.md`. The history comparison used the December 3 handoff in Downloads (`HANDOFF_forestsearch_experimental_MR_2026-12-03.md`).

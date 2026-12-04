@@ -22,3 +22,7 @@ Work exclusively on the authorized experimental branch in the authorized reposit
 Use deterministic dataset streams, dataset-level parallelism and controlled BLAS/OpenMP threading. Share intermediate calculations across methods and checkpoint substantial runs. Preserve completed results and repeat checks only to resolve a specific issue. Label computational checks, theoretical benchmarks and practical subject-level simulations distinctly.
 
 Deliver consistent editable Quarto and rendered PDF reports, machine-readable results, reproducible code, frozen configurations and a compact review ZIP under `~/Downloads/mr_parallel/`. Maintain the underlying source in the repository.
+
+## Reporting completion
+
+Every substantive assessment, development, or simulation task must produce an editable QMD report, a rendered PDF, and a review ZIP, unless explicitly waived by the user. Save these with the task outputs and copy all three to ~/Downloads. Read-only assessment restrictions permit creation of the requested report. Before declaring completion, verify the PDF, ZIP contents, and Downloads copies. The final response must summarize the actual work and provide the exact deliverable paths. Report any missing deliverable as an incomplete task with its blocker.
