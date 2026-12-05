@@ -1,0 +1,146 @@
+---
+title: "Hormonal therapy and recurrence-free survival in the GBSG cohort"
+subtitle: "DINA and GRF subgroups, calibrated hazard-ratio intervals and numerical precision"
+date: 2026-12-04
+format:
+  pdf:
+    documentclass: article
+    pdf-engine: pdflatex
+    latex-auto-install: false
+    papersize: letter
+    geometry: [left=0.76in, right=0.76in, top=0.66in, bottom=0.66in]
+    fontsize: 10pt
+    include-in-header:
+      text: |
+        \setlength{\emergencystretch}{2em}
+        \usepackage{fvextra}
+        \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,commandchars=\\\{\}}
+execute:
+  enabled: false
+---
+
+Among 686 subjects in the German Breast Cancer Study Group (GBSG) data, DINA selected 89 with grade 3 disease and progesterone receptor concentration at most 10 fmol/l. GRF selected 82 with estrogen receptor concentration at most 0 fmol/l. There were 50 and 45 recurrences or deaths in the two selected subgroups, respectively. The clinical comparison throughout is hormonal therapy versus no hormonal therapy. All 16 requested two-sided intervals were available. At the bank ceiling, calibrated ordinary met the two-endpoint numerical criterion for the DINA complement and the GRF subgroup.
+
+## Hazard ratios for hormonal therapy versus no hormonal therapy
+
+The endpoint is time to first recurrence or death. An HR above 1 indicates a higher fitted event hazard on hormonal therapy. The estimates and two-sided 95% limits below come from one independently seeded reporting analysis per learner. The three MR intervals in a row share the same two-term MR center. Calibrated ordinary is the primary interval.
+
+| Learner | Target | Unadjusted HR [95% CI] | MR HR | Calibrated ordinary CI | MR-IJ normal CI | Calibrated IJ CI |
+|---|---|---|---|---|---|---|
+| DINA | Subgroup | 1.60 [0.880, 2.91] | 1.26 | [0.685, 2.61] | [0.509, 3.13] | [0.746, 3.42] |
+| DINA | Complement | 0.629 [0.482, 0.821] | 0.645 | [0.499, 0.852] | [0.386, 1.08] | [0.500, 0.849] |
+| GRF | Subgroup | 1.95 [1.04, 3.67] | 1.05 | [0.522, 2.23] | [0.488, 2.25] | [0.565, 2.14] |
+| GRF | Complement | 0.615 [0.472, 0.801] | 0.655 | [0.512, 0.870] | [0.398, 1.08] | [0.511, 0.872] |
+
+The primary intervals include HR 1 in both selected subgroups. For the GRF subgroup, adjustment moved the unadjusted HR of 1.95 to 1.05. Both primary complement intervals lie below 1, indicating lower fitted event hazards with hormonal therapy. The MR-IJ normal intervals for both complements include 1.
+
+## Subjects and events
+
+Cells give subjects (events). The hormonally treated arm contributed 94 events among 246 subjects. The comparison arm contributed 205 among 440.
+
+| Learner | Target | No therapy | Hormonal therapy | Total |
+|---|---|---|---|---|
+| DINA | Subgroup | 63 (33) | 26 (17) | 89 (50) |
+| DINA | Complement | 377 (172) | 220 (77) | 597 (249) |
+| GRF | Subgroup | 56 (29) | 26 (16) | 82 (45) |
+| GRF | Complement | 384 (176) | 220 (78) | 604 (254) |
+
+\newpage
+
+## Data, clinical model and identifiers
+
+The GBSG study enrolled 720 subjects with node-positive breast cancer in 1984–1989. This application uses all 686 records with complete prognostic factors in the distributed `survival::gbsg` dataset. Individual randomization status is masked in the distributed data. Following the article, the analysis treats hormonal therapy as randomized. No additional subjects were sampled or excluded.
+
+We reproduced the data chunk in `vignettes/articles/gbsg-table1.qmd`. The analysis ID is the row number in the distributed data. Follow-up in months is `rfstime / 30.4375`. Treatment is `hormon` (1 for therapy and 0 for none). An event (`status = 1`) is a recurrence or death. A subject alive and recurrence-free at last follow-up is censored (`status = 0`). The search variables are age in years, menopausal status, tumour size in mm, grade 3 versus grades 1–2, number of positive nodes, and progesterone and estrogen receptor concentrations (`pgr` and `er`, fmol/l). Within each reporting target the treatment-only Cox model is
+
+$$
+h_H(t\mid A) = h_{0,H}(t)\exp(\beta_H A),\qquad A=\mathrm{hormon}.
+$$
+
+Both identifiers used the native seed 8316951, `is.RCT=TRUE`, at least 60 subjects, event-count arguments `d0.min=d1.min=10`, at most two splits, `hr.threshold=1` and `stop_threshold=NULL`. The article's receptor settings were `conf.cont_jcuts=list(er=10,pgr=10)` and forced cutpoints `er <= 0` and `pgr <= 0`. We preselected `sg_focus="eff"`, which resolves to native HR maximization, and clinical-effect ranking for both identifiers. This uses the article's search settings with the requested effect-maximizing final selection. The selected target has the largest admitted fitted HR, so selection favors apparent harm from hormonal therapy. The Cox fits used Efron ties and the treatment coefficient's subject-level dfbeta contributions for the ordinary influence norm.
+
+DINA used the native two-fold cross-fit, logistic propensity model, default unit censoring factors and clinical-effect ranking. GRF used frontier selection with the clinical-effect statistic, depth 2 and a zero discovery floor. Its fitted restricted-mean survival discovery horizon was 62.3 months. Each learner retained its native discovery qualification. The saved DINA family had 30 ordered rows and 23 distinct memberships. GRF had 858 rows and 772 distinct memberships. All rows and native tie order were preserved, with near-duplicate pruning off.
+
+The rendered article is `docs/articles/gbsg-table1.html`. The legacy cache is `quarto/applications/gbsg/_payloads/`. These sources contained summaries and lacked the fitted objects with ordered influence columns needed here. Each learner was therefore fitted once with its preassigned seed. The original Gaussian MR fit used 5,000 draws, complement inference and the native IJ. The installed adapter prepared the clinical inputs with 96 parents and 80 shared inner draws (seed 711). Those preparatory bounds play no role in the final intervals.
+
+The subgroups were selected using outcomes. These estimates describe the recorded treatment comparison within each selected population. They do not establish that receptor status or grade modifies the treatment effect. The complement of the grade-and-receptor rule includes subjects with grade 1–2 or progesterone receptor above 10. The GRF complement has estrogen receptor above 0.
+
+Inference keeps the fitted learner and realized candidate family fixed and replays clinical selection within that family. The complement contains exactly the subjects outside the same selected membership. Separate target-specific intervals have no simultaneous coverage claim. The two selected subgroups share 34 subjects. Each interval pertains to the population defined by its own learner. One dataset cannot estimate coverage or establish the magnitude of post-selection bias.
+
+\newpage
+
+## Availability and numerical precision
+
+The predeclared ladder (observed / parents / shared inner draws) was 2,000 / 500 / 500 at A, 5,000 / 1,000 / 5,000 at B and 10,000 / 4,000 / 10,000 at C. Stream prefixes paired each refinement. A single inner bank was shared across parents in each chain.
+
+Within each repetition the fitted learner, subject order, clinical fits, influence columns and native ordered candidate family were held fixed. Each new observed Gaussian bank refreshed both MR correction terms and the centered original two-term IJ. Inner roots use the child-selected coordinate at the immediate parent. The two targets retain their own usable draws and denominators. The IJ uses full-subject finite-bank variance subtraction and its existing positive-count fallbacks. Calibrated ordinary uses the fitted influence norm. Both methods use a common numerator and signed type-1 quantiles.
+
+The table shows availability of each two-sided interval at the reporting rung. For each endpoint, the pair is its SD and signed mean change from the preceding rung, each expressed as a percentage of the fixed ordinary SE. “Both” means the requested interval met the empirical criterion. Paired SEs, ranges and individual chain values are retained in the saved records.
+
+| Learner | Target | Calibration | Available | Lower SD / change (%) | Upper SD / change (%) | Ends passing |
+|---|---|---|---|---|---|---|
+| DINA | Subgroup | Ordinary | yes | 5.2 / -5.23 | 5.11 / -3.29 | Neither |
+| DINA | Subgroup | IJ | yes | 7.04 / -3.24 | 14.2 / -8.1 | Neither |
+| DINA | Complement | Ordinary | yes | 4.6 / -0.0321 | 4.95 / 4.78 | Both |
+| DINA | Complement | IJ | yes | 4.88 / -1.09 | 8.66 / 7.07 | Lower |
+| GRF | Subgroup | Ordinary | yes | 4.75 / -0.461 | 3.94 / 0.484 | Both |
+| GRF | Subgroup | IJ | yes | 3.24 / -1.4 | 6.83 / 2.15 | Lower |
+| GRF | Complement | Ordinary | yes | 6.18 / -2.41 | 3.89 / 3.77 | Upper |
+| GRF | Complement | IJ | yes | 7.7 / -4.85 | 7.4 / 5.24 | Neither |
+
+All precision calculations use log-HR units. SD measures the spread of *one* endpoint across eight complete diagnostic chains. For each endpoint, both the SD and the absolute mean paired refinement must be at most 5% of that target's fixed ordinary SE, with eight finite endpoints and paired differences. The paired SE only describes uncertainty in the mean refinement. The two-sided interval meets the criterion when both endpoints do. The independent ninth stream supplies the reported endpoints and has no role in the decision.
+
+### Independent reporting chains
+
+The counts give usable draws or roots out of the corresponding bank. The ordinary and observed IJ scales are in log-HR units.
+
+| Learner | Target | Observed MR | Ordinary roots | IJ roots | Ordinary / IJ SE | IJ source |
+|---|---|---|---|---|---|---|
+| DINA | Subgroup | 9789 / 10000 | 3905 / 4000 | 3905 / 4000 | 0.305 / 0.464 | ij |
+| DINA | Complement | 9789 / 10000 | 3905 / 4000 | 3905 / 4000 | 0.136 / 0.263 | ij |
+| GRF | Subgroup | 10000 / 10000 | 4000 / 4000 | 4000 / 4000 | 0.323 / 0.39 | ij |
+| GRF | Complement | 10000 / 10000 | 4000 / 4000 | 4000 / 4000 | 0.135 / 0.253 | ij |
+
+For DINA, 95 of the 4,000 parents selected no subgroup. Among selected parents the usable inner counts were 5,457–10,000 (median 9,916). For GRF, every parent selected a subgroup and supplied both targets. Among selected parents the usable inner counts were 9,964–10,000 (median 10,000). All finite reporting roots with an IJ scale used the original IJ. No observed or selected-parent scale needed a variance fallback. At B, neither endpoint of either calibrated ordinary target met the precision rule for either learner. At C, all eight diagnostic endpoints and all eight paired refinements were finite for each target and method. The four unadjusted intervals were invariant to the banks. Among the MR-IJ normal intervals, only the GRF subgroup met the two-endpoint criterion.
+
+\newpage
+
+## Reproduction and verification
+
+Run these commands from the repository root. The inspect command reads six compact CSVs and also works from an extracted review ZIP. The records-only check uses the full saved fits and precision objects in the repository. The Python command explicitly runs or resumes inference from the cached inputs and checkpoints.
+
+```bash
+S=development_experimental/learner_ci_2026-12-03/gbsg_application_2026-12-04
+export R_LIBS="$PWD/dev/scratch/package_api_20261204/lib"
+Rscript --vanilla "$S/application.R" inspect
+Rscript --vanilla "$S/check_application.R" --records-only
+python3 "$S/run_precision.py"
+```
+
+In an R session with the experimental package installed, the following reads the saved result and its one-sided working-scale limits. The final call explicitly runs or resumes a precision analysis. Use the corresponding GRF input, checkpoint directory and stream group 8 for GRF.
+
+```r
+library(forestsearch)
+s <- file.path("development_experimental", "learner_ci_2026-12-03",
+               "gbsg_application_2026-12-04")
+p <- readRDS(file.path(s, "results", "DINA", "precision.rds"))
+mr_exp_summary(p)
+p$final_intervals[c("target", "method", "lower_95", "upper_95")]
+
+fit <- readRDS(file.path(s, "inputs", "DINA.rds"))
+cp <- "dev/scratch/gbsg_application_20261204/checkpoints/DINA"
+p <- mr_exp_application_precision(fit, cp, workers = 16L,
+        master_seed = 20261204L, stream_group = 7L,
+        requested_interval = "two-sided")
+```
+
+The installed forestsearch version was 0.5.0 (implementation commit `1e16e596`), with R 4.6.2, survival 3.8.13 and grf 2.6.1. The source for data and settings is `vignettes/articles/gbsg-table1.qmd`, chunks `data`, `fit-dina` and `fit-grf`. The application directory contains the frozen design, native preparation script and original fits inside `inputs/{DINA,GRF}.rds`. Under `results/`, the fit manifests, preflight record and stream manifest identify the input bytes, row order, candidate family, influence matrix, package code and all 54 stream start states. Each learner's directory contains the complete result, its working-scale records, presentation table and parent diagnostics. Repeating the explicit analysis requires the recorded experimental installation.
+
+The two precision workflows finished in 32.2 minutes elapsed and used 2.90 CPU-hours together. The first required checkpoints were detected after 6 s for DINA and 12 s for GRF. The shared budget allowed 16 chain workers per learner at A/B, eight per learner at C and one for each reserved chain. Each used one numerical-library thread. Three-second sampling found a peak summed process RSS of 13.3 GiB (including shared pages) and at least 196 GiB of host memory available.
+
+| Learner | Native fit + preparation (s) | Median A / B / C diagnostic chain (s) | Reporting chain (s) | Precision workflow (min) |
+|---|---:|---:|---:|---:|
+| DINA | 1.12 + 0.81 | 1.62 / 9.9 / 77.8 | 60 | 2.50 |
+| GRF | 13.07 + 10.40 | 9.07 / 149 / 948 | 829 | 32.17 |
+
+The 19 recorded application checks matched the full data frame, selected subjects, induced complements, treatment/event counts, candidate order and clinical influence columns. Neither fit changed. Recalculation from the diagnostic chains matched the endpoint SDs, paired changes, paired SEs and fixed ordinary SEs exactly across 48 comparisons per learner. The final estimates, one-sided limits and two-sided limits agreed with the ninth-chain records. Exponentiating the saved log-HR values reproduced the displayed HR values to within $5\\times10^{-15}$. The root counts and variance sources reconciled for both targets. The inspection test read exactly six result CSVs with fitting, bank generation and writes disabled.
