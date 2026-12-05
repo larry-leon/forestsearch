@@ -85,22 +85,96 @@ mr_exp_replay_select <- function(select, state, G) {
 mr_exp_calibration_bank <- function(fit, star, inner, ij=TRUE, block=32L,
                                     select=function(x) max.col(t(x),ties.method="first"),
                                     record_selection=FALSE, discovery=NULL,
-                                    keep_winners=FALSE) {
+                                    keep_winners=FALSE, parallel_args=NULL) {
   stopifnot(is.matrix(star),is.matrix(inner),nrow(inner)==nrow(fit$Psi),
     nrow(star)==nrow(inner),ncol(star)>0,ncol(inner)>=2,block>=1,
     length(fit$beta_comp)==length(fit$beta_sub))
-  G <- length(fit$beta_sub)
   joint <- mr_exp_replay_coordinates(fit, discovery, list(star, inner))
-  coords <- joint$values
-  se <- sqrt(colSums(fit$Psi^2))
-  outer <- sweep(crossprod(joint$Psi,star),1,coords,"+")
+  outer <- sweep(crossprod(joint$Psi,star),1,joint$values,"+")
   delta <- crossprod(joint$Psi,inner)
-  selection_rows <- joint$selection_rows
+  # The default selector uses base functions only. Its formal default would
+  # otherwise capture this invocation, including the banks and full fit.
+  if (missing(select)) environment(select) <- baseenv()
+  # Inner projections and the complete subject bank are common to every parent.
+  shared <- list(coords=joint$values, se=sqrt(colSums(fit$Psi^2)), inner=inner,
+                 delta=delta, selection_rows=joint$selection_rows,
+                 inner_delta=delta[joint$selection_rows, , drop=FALSE],
+                 G=length(fit$beta_sub), ij=ij, block=block, select=select,
+                 record_selection=record_selection, keep_winners=keep_winners)
+  if (!length(parallel_args) || identical(parallel_args$plan, "sequential"))
+    return(do.call(mr_exp_calibration_parents, c(list(outer=outer), shared)))
+  mr_exp_dispatch_calibration(outer, shared, parallel_args)
+}
+
+# One worker receives only its parent projections and the common inner inputs.
+# It resolves the arithmetic from the installed namespace; the coordinator's
+# execution frame, native fit and unprojected parent bank never enter a future.
+mr_exp_dispatch_calibration <- function(outer, shared, parallel_args) {
+  getFromNamespace(".fs_preserve_rng", "forestsearch")()
+  # Start fresh workers with the same single-threaded libraries as the package
+  # study drivers. The caller's environment and future plan stack are restored.
+  threads <- c("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
+               "BLIS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS")
+  previous <- Sys.getenv(threads, unset=NA_character_)
+  old_plan <- future::plan("list")
+  on.exit({
+    Sys.unsetenv(names(previous)[is.na(previous)])
+    if (any(!is.na(previous))) do.call(Sys.setenv, as.list(previous[!is.na(previous)]))
+    future::plan(old_plan)
+  }, add=TRUE, after=FALSE)
+  do.call(Sys.setenv, as.list(setNames(rep("1", length(threads)), threads)))
+  n <- ncol(outer)
+  if (is.numeric(parallel_args$workers))
+    parallel_args$workers <- min(parallel_args$workers, n)
+  forestsearch::setup_parallel_SGcons(parallel_args)
+  workers <- future::nbrOfWorkers()
+  # The native batch_size option is a number of candidates at search time.
+  # For calibration it bounds the number of parent columns in a dispatch.
+  groups <- parallel::splitIndices(n, min(workers, n))
+  cap <- parallel_args$batch_size
+  if (!is.null(cap)) {
+    if (!is.numeric(cap) || length(cap) != 1L || !is.finite(cap) ||
+        cap < 1 || cap != floor(cap))
+      stop("parallel_args$batch_size must be a positive integer.", call.=FALSE)
+    groups <- unlist(lapply(groups, function(ix)
+      unname(split(ix, ceiling(seq_along(ix) / cap)))), recursive=FALSE)
+  }
+  jobs <- lapply(groups, function(ix) list(index=ix, outer=outer[,ix,drop=FALSE]))
+  parts <- doFuture::`%dofuture%`(
+    foreach::foreach(job=jobs, .options.future=list(globals="shared", seed=FALSE)), {
+      calculate <- environment(forestsearch::mr_exp_forestsearch_ci)$mr_exp_calibration_parents
+      list(index=job$index, pid=Sys.getpid(),
+           states=do.call(calculate, c(list(outer=job$outer), shared)))
+    })
+  index <- unlist(lapply(parts, "[[", "index"), use.names=FALSE)
+  in_order <- order(index)
+  stopifnot(identical(index[in_order], seq_len(n)))
+  frames <- lapply(parts, "[[", "states")
+  res <- do.call(rbind, frames)[in_order, , drop=FALSE]
+  if (shared$keep_winners)
+    attr(res, "inner_winners") <- do.call(cbind, lapply(frames, attr, "inner_winners"))[, in_order, drop=FALSE]
+  if (shared$record_selection) {
+    counts <- lapply(frames, attr, "selection_diagnostics")
+    attr(res, "selection_diagnostics") <- list(
+      transitions=Reduce("+", lapply(counts, "[[", "transitions")),
+      skipped_parents=sum(is.na(res$selected_index)),
+      usable_selected=sum(res$n_inner_sub,na.rm=TRUE),
+      usable_complement=sum(res$n_inner_comp,na.rm=TRUE))
+  }
+  attr(res, "parallel_dispatch") <- list(plan=parallel_args$plan, coordinator_pid=Sys.getpid(),
+    worker_pid=rep(vapply(parts, "[[", integer(1), "pid"),
+                   lengths(lapply(parts, "[[", "index")))[in_order])
+  res
+}
+
+# Both sequential execution and each worker call this same parent calculation.
+mr_exp_calibration_parents <- function(outer, coords, se, inner, delta, selection_rows,
+                                       inner_delta, G, ij, block, select,
+                                       record_selection, keep_winners) {
   outer_selection <- outer[selection_rows, , drop=FALSE]
-  inner_delta <- delta[selection_rows, , drop=FALSE]
   m <- seq_len(ncol(inner))
   h <- mr_exp_replay_select(select, outer_selection, G)
-  if (keep_winners) inner_winners <- matrix(NA_integer_, ncol(inner), ncol(star))
+  if (keep_winners) inner_winners <- matrix(NA_integer_, ncol(inner), ncol(outer))
   if(record_selection) transitions <- matrix(0,G,G+1L,
     dimnames=list(parent=seq_len(G),child=c(seq_len(G),"none")))
   b <- seq_along(h)

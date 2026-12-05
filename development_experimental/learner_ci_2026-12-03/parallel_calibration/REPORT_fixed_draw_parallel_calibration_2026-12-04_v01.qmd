@@ -1,0 +1,88 @@
+---
+title: "Parallel calibration of a single forestsearch analysis"
+subtitle: "Fixed Gaussian draws for forest search, DINA and GRF"
+date: "2026-12-04"
+format:
+  pdf:
+    geometry: [left=0.73in, right=0.73in, top=0.64in, bottom=0.64in]
+    fontsize: 10pt
+    documentclass: article
+    pdf-engine: pdflatex
+    papersize: letter
+    latex-auto-install: false
+execute:
+  enabled: false
+---
+
+## Running one analysis
+
+The installed experimental CI interface accepts `parallel_args`. A single call returns calibrated ordinary and calibrated IJ intervals for the selected subgroup and its induced complement. With new trial data, the explicit settings go to native search and then calibration. With a saved fit, only the calibration uses them. Omitting the argument keeps the existing search defaults and sequential calibration.
+
+For a saved DINA fit or a saved effect-ranked frontier GRF fit, choose the corresponding call below. The observed Gaussian MR result and original IJ come from that fit. The controls shown request exactly 1,000 parents and one 500-draw inner bank.
+
+```r
+pool <- list(plan = "multisession", workers = 2L, show_message = FALSE)
+draws <- list(outer_draws = 1000L, inner_draws = 500L, seed = 8316951L)
+ci <- forestsearch::mr_exp_forestsearch_ci
+dina <- ci(dina_fit, calibration = draws, parallel_args = pool)
+grf  <- ci(grf_fit,  calibration = draws, parallel_args = pool)
+```
+
+For a new trial, use the existing native arguments for that learner. For example, given a named `opts` list containing the trial data, identifier and clinical settings, the following carries those settings through a single analysis.
+
+```r
+opts$mr_inference_args$multiplier <- "gaussian"
+opts$mr_inference_args$draws <- 5000L
+opts$calibration <- draws
+opts$parallel_args <- pool
+result <- do.call(ci, opts)
+```
+
+Forest search uses the GBSG v02 maxeffCons checkout adapter and its prepared clinical inputs. The following example starts at the repository root and reads the existing 5,000-draw observed MR result. The installed public learner entry point continues to accept DINA and GRF.
+
+```r
+area <- "development_experimental/learner_ci_2026-12-03"
+adapter <- file.path(area, "gbsg_application_2026-12-04", "forest_v02")
+source(file.path(adapter, "forest_parallel.R"))
+fixed <- readRDS(file.path(adapter, "inputs", "clinical.rds"))
+forest <- forest_mr_fixed_ci(fixed, calibration = draws, parallel_args = pool)
+```
+
+In each result, `$intervals` contains the estimates, limits, availability and reasons on the native working scale. For Cox fits this is log HR. `attr(result$calibration$states, "parallel_dispatch")` records the coordinator and the worker PID for each parent when parallel dispatch is requested. The examples above show how to run the application. The implementation check used only the small calibration banks on the next page.
+
+\newpage
+
+## What runs on the workers
+
+The coordinator constructs or accepts the Gaussian banks in native subject order and projects the observed-data influence columns once per bank. The existing package plan setup and doFuture distribute indexed parent projections. Each worker uses the complete shared inner bank and evaluates selection for each child with the same candidate order, screening and tie handling. Each reporting target retains its own usable draws. Workers calculate both MR terms, the centered two-term IJ, its full-subject finite-bank subtraction and its existing fallback within the parent. The complement follows the same selected identity.
+
+The workers send parent results and original indices back to the coordinator. It restores parent order and calculates signed type-1 quantiles from all finite roots for each target and method. Calibrated ordinary retains the fitted influence norm as studentizer. The worker count and optional dispatch batch size control the division of work. The draw counts stay fixed. Parent and inner calculations use one worker pool. The dispatcher sets numerical-library thread variables to one for newly launched local workers and restores the caller's settings and plan.
+
+For forest search, the coordinator builds the v02 C++ selector from the original source with Rcpp. Each process loads that compiled library and resolves its own native symbol. The selector passed to workers carries only the native admission floors and the local loader path. This adapter requires Rcpp, a working C++ toolchain and access to the coordinator's temporary files. It applies to the prepared v02 forest object.
+
+## Fixed-bank correctness check
+
+| Identifier | Candidate rows | Parents per worker | Shared inner | Child identities checked | Usable roots per target |
+|:--|--:|:--:|--:|--:|--:|
+| Forest maxeffCons | 1,744 | 12 + 12 | 48 | 1,152 | 23 / 24 |
+| DINA | 7 | 48 + 48 | 80 | 7,680 | 73 / 96 |
+| GRF | 15 | 48 + 48 | 80 | 7,680 | 96 / 96 |
+
+The check compared all parent and retained child identities, target-specific usable counts, both MR corrections, raw/corrected/resolved IJ variance, IJ scale and fallback source, both methods' roots and all four one- and two-sided endpoints. Input and bank hashes, native fits, memberships, subject order, caller RNG and parallel settings were checked. On the forest fixture, the original observed MR/IJ was read from the saved fit. The learner fixtures used their original supplied 128-draw observed banks.
+
+Two distinct multisession worker PIDs handled each fixture. The maximum absolute serial–parallel difference was zero for every MR component, IJ component, root and endpoint checked. The DINA and GRF endpoints also matched their saved numerical references exactly. The absolute tolerances were $2 \times 10^{-10}$ for forest search and $10^{-11}$ for DINA and GRF.
+
+The forest comparison exposed default RNG initialization in Rcpp's generated wrapper. The adapter now generates that wrapper with `rng = false` around the original deterministic C++ body. A separate fresh-worker check, with RNG misuse treated as an error, confirmed first-maximum ties, a second-row winner and no selection. The worker had no random seed before or after the scan. This check exercised only the wrapper after the change.
+
+The package was installed in an isolated library. A separate argument-routing check stopped at the native search boundary and verified explicit and omitted settings for both new-data identifiers. The saved GBSG v02 report, review bundle and production numerical records remain at commit `69729537`. These checks establish agreement on the supplied fixtures. Scaling and endpoint precision were outside the computation.
+
+## Reproducing the check
+
+From the repository root, with the package installed in `LIB`, run the following against the archived fits. The fixture script writes one compact validation CSV per identifier in the study directory. Report rendering has execution disabled.
+
+```sh
+D=development_experimental/learner_ci_2026-12-03/parallel_calibration
+Rscript --vanilla "$D/check_options.R" "$LIB"
+Rscript --vanilla "$D/check_fixed_banks.R" "$LIB"
+Rscript --vanilla "$D/check_selector_rng.R" "$LIB"
+```

@@ -66,13 +66,15 @@ mr_exp_forestsearch_ci <- local({
     out
   }
 
-  analyze <- function(df.analysis, ..., mr_inference_args = list(), calibration = list()) {
+  analyze <- function(df.analysis, ..., mr_inference_args = list(), calibration = list(),
+                      parallel_args = NULL) {
     args <- list(...)
     check_names(args, "forestsearch options")
     if (is.null(mr_inference_args)) mr_inference_args <- list()
     if (is.null(calibration)) calibration <- list()
     check_names(mr_inference_args, "mr_inference_args")
     check_names(calibration, "calibration")
+    if (!is.null(parallel_args)) check_names(parallel_args, "parallel_args")
     allowed <- c("outer_draws", "inner_draws", "seed", "observed_bank", "star", "inner",
                  "keep_winners")
     unknown <- setdiff(names(calibration), allowed)
@@ -97,6 +99,7 @@ mr_exp_forestsearch_ci <- local({
       ref <- mr_exp_native_from_fit(df.analysis, observed_bank = calibration$observed_bank,
                                     mr_inference_args = if (add_mr) mr_inference_args)
     } else {
+      if (!is.null(parallel_args)) args$parallel_args <- parallel_args
       if (is.null(args$mr_inference)) args$mr_inference <- TRUE
       args$df.analysis <- df.analysis
       args$mr_inference_args <- mr_inference_args
@@ -139,7 +142,8 @@ mr_exp_forestsearch_ci <- local({
                                 "admission", "effect_neighborhood", "mr_inference_args")]
         inputs <- c(inputs, banks, list(mr = mr, observed_bank = ref$observed_bank,
                     assembled = ref$assembled, subject_id = ref$subject_id,
-                    include_complement = include_comp, keep_winners = keep))
+                    include_complement = include_comp, keep_winners = keep,
+                    parallel_args = parallel_args))
         if (saved_fit) inputs$strict_bank <- TRUE
         calibrated <- do.call(mr_exp_native_calibration, inputs)
         calibrated$bank_sizes <- c(observed = ncol(ref$observed_bank),
@@ -183,8 +187,9 @@ mr_exp_forestsearch_ci <- local({
          native_mr_added = isTRUE(ref$native_mr_added), native_mr_reason = ref$native_mr_reason, calibration = result, conditioning = conditioning)
   }
 
-  function(df.analysis, ..., mr_inference_args = list(), calibration = list()) {
-    result <- analyze(df.analysis, ..., mr_inference_args = mr_inference_args, calibration = calibration)
+  function(df.analysis, ..., mr_inference_args = list(), calibration = list(), parallel_args = NULL) {
+    result <- analyze(df.analysis, ..., mr_inference_args = mr_inference_args,
+                      calibration = calibration, parallel_args = parallel_args)
     structure(result, class = "mr_exp_calibration")
   }
 })

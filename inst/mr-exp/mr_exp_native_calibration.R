@@ -61,39 +61,42 @@ mr_exp_native_calibration_fit <- function(df, candidates, selected_members, spec
 # working-scale floor, including equality. General size/neighborhood/Pareto
 # options delegate to the same native selector used in the original MR run.
 mr_exp_native_learner_selector <- function(fit, admission, settings, neighborhood) {
-  # Avoid retaining the caller's observation and calibration banks through
-  # unevaluated promises when saving a completed analysis with its selector.
-  force(fit)
-  force(admission)
-  force(settings)
-  force(neighborhood)
-  select <- getFromNamespace(".fs_mr_select", "forestsearch")
-  floor <- admission$effect_floor
   rule <- settings$reselection
   if (!is.null(admission$consistency) || identical(rule, "maxcons"))
     stop("The captured selection rule requires a consistency screen outside learned-identifier MR.")
-  function(beta) {
-    if (identical(rule, "maxeff")) {
+  # Send only the inputs used by the selector, including for historical fits
+  # with large membership or influence matrices.
+  if (identical(rule, "maxeff")) {
+    selector <- function(beta) {
       # Native which.max picks the first maximum. With a common floor the
       # maximum passes exactly when at least one candidate passes.
       h <- max.col(t(beta), ties.method="first")
       if (!is.null(floor)) h[beta[cbind(h, seq_along(h))] < floor] <- NA_integer_
-      return(h)
+      h
     }
+    environment(selector) <- list2env(list(floor=admission$effect_floor), parent=baseenv())
+    return(selector)
+  }
+  selector <- function(beta) {
     vapply(seq_len(ncol(beta)), function(k) {
       value <- beta[, k]
       pass <- if (is.null(floor)) seq_along(value) else which(value >= floor)
-      select(value, NULL, fit$sizes, pass, rule, neighborhood,
-             settings$selection_rule, fit$log_scale)
+      select(value, NULL, sizes, pass, rule, neighborhood, selection_rule, log_scale)
     }, integer(1))
   }
+  environment(selector) <- list2env(list(floor=admission$effect_floor, sizes=fit$sizes,
+    log_scale=fit$log_scale, rule=rule, selection_rule=settings$selection_rule,
+    neighborhood=neighborhood, select=getFromNamespace(".fs_mr_select", "forestsearch")),
+    parent=baseenv())
+  selector
 }
 
 mr_exp_native_calibration <- function(df, candidates, spec, selected_members, admission,
                                       mr, star, inner, observed_bank=NULL,
                                       effect_neighborhood=.10, include_complement=TRUE,
                                       keep_winners=FALSE, assembled=NULL, subject_id=rownames(df),
-                                      strict_bank=FALSE, mr_inference_args=list(), clinical_fit=NULL) {
+                                      strict_bank=FALSE, mr_inference_args=list(), clinical_fit=NULL,
+                                      parallel_args=NULL) {
   conditioning <- "Native MR conditional on the realized learner candidate family"
   out <- list(intervals=mr_exp_native_calibration_rows(mr, NA_character_, ncol(star),
                                                        include_complement),
@@ -227,7 +230,8 @@ mr_exp_native_calibration <- function(df, candidates, spec, selected_members, ad
   out$ij_scale_source <- ifelse(is.finite(recovered), "verified native-bank two-term residual",
                                 ifelse(is.finite(ij_scale), "stored native scale", NA_character_))
   if (!any(is.na(out$intervals$reason))) return(out)
-  states <- mr_exp_calibration_bank(fit, star, inner, select=selector, keep_winners=keep_winners)
+  states <- mr_exp_calibration_bank(fit, star, inner, select=selector, keep_winners=keep_winners,
+                                    parallel_args=parallel_args)
   out$states <- states
   ordinary <- mr_exp_ordinary_roots(fit, states)
   norms <- sqrt(colSums(fit$Psi^2))

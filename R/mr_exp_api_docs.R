@@ -9,7 +9,8 @@
 #' @name mr_exp_forestsearch_ci
 #' @aliases mr_exp_application_precision mr_exp_assess_interval
 #' @usage
-#' mr_exp_forestsearch_ci(df.analysis, ..., mr_inference_args = list(), calibration = list())
+#' mr_exp_forestsearch_ci(df.analysis, ..., mr_inference_args = list(),
+#'   calibration = list(), parallel_args = NULL)
 #'
 #' mr_exp_application_precision(fit, checkpoint_dir, workers = 1L,
 #'   master_seed = 20261204L, stream_group = 1L, requested_interval = "lower")
@@ -28,6 +29,14 @@
 #'   `star` or `inner`. Banks are subject-by-draw matrices of Gaussian
 #'   multipliers in native subject order. A supplied observed bank for a
 #'   saved MR result must reproduce that result.
+#' @param parallel_args Optional native parallel settings, for example
+#'   `list(plan = "multisession", workers = 2L, show_message = FALSE)`.
+#'   For new data, the native search receives these settings and the
+#'   calibration uses them to distribute parents. For a saved fit, the settings
+#'   apply only to calibration. Omitting this argument keeps the native search
+#'   defaults and computes the calibration parents sequentially. The optional
+#'   `batch_size` caps the number of parent columns per calibration job. Its
+#'   native-search meaning is described in [forestsearch()].
 #' @param fit A supported fitted DINA or GRF analysis with Gaussian native MR,
 #'   or its calibrated result carrying the fitted clinical coordinates.
 #' @param checkpoint_dir A writable directory dedicated to the fixed analysis
@@ -52,6 +61,16 @@
 #' reasons alongside estimable native methods. The complement follows the
 #' selected subgroup.
 #'
+#' One fixed-draw call computes both calibrated methods. Set the native
+#' observed draw count with `mr_inference_args$draws` for new data. A saved MR
+#' fit supplies its original observed result. Set the parent and shared inner
+#' counts with `calibration$outer_draws` and `calibration$inner_draws`.
+#' Workers return indexed parent calculations. The coordinator computes each
+#' target's signed type-1 quantiles from its complete set of usable roots.
+#' For the GBSG forest-search maxeffCons application, use the checkout adapter
+#' `forest_mr_fixed_ci()` in the application's `forest_v02/forest_parallel.R`.
+#' This package entry point accepts the native DINA and GRF identifiers.
+#'
 #' The precision entry point explicitly refreshes observed MR and IJ for each
 #' observed bank, with independent parent and shared-inner substreams. The
 #' observed/parent/inner ladder is 2000/500/500, 5000/1000/5000 and
@@ -75,6 +94,12 @@
 #' fit <- readRDS("native-dina-fit.rds")
 #' calibrated <- mr_exp_forestsearch_ci(fit, calibration = list(seed = 1L))
 #' mr_exp_summary(calibrated)
+#'
+#' # One fixed-draw analysis of a saved DINA or effect-ranked frontier GRF fit.
+#' pool <- list(plan = "multisession", workers = 2L, show_message = FALSE)
+#' banks <- list(outer_draws = 1000L, inner_draws = 500L, seed = 8316951L)
+#' result <- mr_exp_forestsearch_ci(fit, calibration = banks, parallel_args = pool)
+#' result$intervals
 #'
 #' # Explicit computation, or continuation from verified checkpoints.
 #' p <- mr_exp_application_precision(calibrated, "trial-precision",

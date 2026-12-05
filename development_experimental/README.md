@@ -45,6 +45,31 @@ The interval table is on the coefficient scale (e.g. log HR). Each row identifie
 
 On a new data call the wrapper enables Gaussian MR and the induced complement by default. Supply `mr_inference_args` as in the native API and `calibration = list(outer_draws = 500L, inner_draws = 500L, seed = 1L)` to control the new banks. On an eligible saved fit originally made without MR, supply a nonempty `mr_inference_args` list to request native MR explicitly. Saved MR fits use their original options. The integration calibrates the native MR estimator conditional on the realized learner family. Full discovery replay has its own entry points below. The [runnable examples](learner_ci_2026-12-03/examples.R) and [versioned report](learner_ci_2026-12-03/REPORT_DINA_GRF_native_CI_integration_2026-12-03_v01.qmd) cover support, numerical checks and deferrals.
 
+### One fixed-draw calibration with parallel parents
+
+For a saved DINA fit or a saved clinical-effect-ranked frontier GRF fit, pass the pool to the installed package entry point. Either call below returns calibrated ordinary and calibrated IJ for the same parent and shared inner banks.
+
+```r
+pool <- list(plan = "multisession", workers = 2L, show_message = FALSE)
+draws <- list(outer_draws = 1000L, inner_draws = 500L, seed = 8316951L)
+dina <- forestsearch::mr_exp_forestsearch_ci(dina_fit, calibration = draws, parallel_args = pool)
+grf <- forestsearch::mr_exp_forestsearch_ci(grf_fit, calibration = draws, parallel_args = pool)
+```
+
+The saved fit supplies its observed native MR result. For a new data call, pass the same `parallel_args` alongside the ordinary native arguments and specify the observed count in `mr_inference_args$draws`. The search and calibration stages use the supplied settings in turn. With `parallel_args` omitted, calibration is sequential.
+
+The GBSG maxeffCons forest analysis uses its checkout adapter and its prepared clinical inputs. From the repository root, the single-analysis call is
+
+```r
+study <- "development_experimental/learner_ci_2026-12-03/gbsg_application_2026-12-04"
+adapter <- file.path(study, "forest_v02")
+source(file.path(adapter, "forest_parallel.R"))
+fixed <- readRDS(file.path(adapter, "inputs", "clinical.rds"))
+forest <- forest_mr_fixed_ci(fixed, calibration = draws, parallel_args = pool)
+```
+
+All three calls return working-scale endpoints in `$intervals`. The forest adapter uses local workers with access to the coordinator's compiled selector. Its observed 5,000-draw MR result comes from the v02 fit. Run the bounded supplied-bank check in [parallel_calibration](learner_ci_2026-12-03/parallel_calibration/) to exercise these entry points on the archived fixtures.
+
 ### Numerical precision on one fitted analysis
 
 Call the exported `mr_exp_application_precision(fit, checkpoint_dir, workers, requested_interval = "two-sided")` to assess both ends of the reported interval on the native coefficient scale. Use `"lower"` (the default) or `"upper"` for a one-sided bound. Calibrated ordinary precision for both targets drives refinement. Inspect `endpoint_precision` for single-endpoint SDs and paired changes and `final_intervals` for the independent result, requested availability and precision status. Use `mr_exp_assess_interval()` to reassess saved chains. The [installed-package report](learner_ci_2026-12-03/package_api_2026-12-04/REPORT_DINA_GRF_package_API_2026-12-04_v01.qmd) gives the installation, inference and read-only inspection commands.
