@@ -77,6 +77,9 @@ fit_once <- function() {
 out <- file.path(here, "inputs", "forest.rds")
 dir.create(dirname(out), showWarnings = FALSE, recursive = TRUE)
 if (file.exists(out)) {
+  manifest <- file.path(here, "results", "native_manifest.csv")
+  if (file.exists(manifest))
+    stopifnot(identical(file_sha(out), read.csv(manifest, stringsAsFactors = FALSE)$fit_sha256))
   saved <- readRDS(out)
   stopifnot(identical(fingerprints, saved$fingerprints))
 } else {
