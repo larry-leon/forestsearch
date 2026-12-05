@@ -1,0 +1,106 @@
+---
+title: "Hormonal therapy and recurrence-free survival in GBSG"
+subtitle: "Three fresh subgroup analyses requesting 70 calibration workers"
+date: "2026-12-04"
+format:
+  pdf:
+    documentclass: article
+    pdf-engine: pdflatex
+    papersize: letter
+    geometry: [left=0.65in, right=0.65in, top=0.65in, bottom=0.65in]
+    fontsize: 10pt
+    latex-auto-install: false
+execute:
+  enabled: false
+---
+
+## Selected subgroups and induced complements
+
+- *Forest search* stopped before a subgroup or complement was returned. R reported `long vectors not supported yet: ../../../include/Rinlinedfuns.h:551`.
+- *DINA* selected `{grade3 >= 1} & {pgr <= 10}`.
+- *GRF* selected `{er <= 0}`.
+
+Here `er` and `pgr` are estrogen and progesterone receptor concentrations in fmol/l, `size` is tumour size in mm and `grade3` indicates grade 3 disease. Each complement consists of the remaining subjects under that identifier.
+
+| Identifier | Target | No therapy, n (events) | Hormonal therapy, n (events) | Both arms, n (events) |
+| --- | --- | --- | --- | --- |
+| Forest search | Subgroup | — | — | — |
+| Forest search | Complement | — | — | — |
+| DINA | Subgroup | 63 (33) | 26 (17) | 89 (50) |
+| DINA | Complement | 377 (172) | 220 (77) | 597 (249) |
+| GRF | Subgroup | 56 (29) | 26 (16) | 82 (45) |
+| GRF | Complement | 384 (176) | 220 (78) | 604 (254) |
+
+## Hazard ratios and two-sided 95% intervals
+
+The hazard ratio compares hormonal therapy with no hormonal therapy for recurrence or death. Of the 24 requested two-sided intervals, 8 were returned. DINA and GRF each returned unadjusted and MR-IJ normal results. Both calibrated methods returned the same R error as the forest attempt for both targets. Dashes indicate unavailable results. The error message alone does not identify its cause.
+
+| Identifier | Target | Unadjusted HR (CI) | MR HR | MR-IJ normal CI | Calibrated ordinary CI | Calibrated IJ CI |
+| --- | --- | --- | --- | --- | --- | --- |
+| Forest search | Subgroup | — | — | — | — | — |
+| Forest search | Complement | — | — | — | — | — |
+| DINA | Subgroup | 1.60 (0.880–2.91) | 1.24 | 0.489–3.14 | — | — |
+| DINA | Complement | 0.629 (0.482–0.821) | 0.645 | 0.380–1.09 | — | — |
+| GRF | Subgroup | 1.95 (1.04–3.67) | 1.04 | 0.476–2.29 | — | — |
+| GRF | Complement | 0.615 (0.472–0.801) | 0.656 | 0.395–1.09 | — | — |
+
+All four available MR-IJ normal intervals include HR 1. Each interval concerns its own selected target. The single-cohort comparisons do not establish treatment-effect modification.
+
+\newpage
+
+## Data and inference
+
+Each fit starts from all 686 complete-prognostic-data subjects in `survival::gbsg`, preserving the original row order. Recurrence or death is an event (`status = 1`), and follow-up in months is `rfstime / 30.4375`. Hormonal therapy is coded 1 and no therapy 0. Individual randomization status is masked in the distributed data. Following the article, the application treats hormonal therapy as randomized. The treatment-only Cox model uses Efron ties. All MR and calibration calculations use log HR. The tables exponentiate the saved point estimates and bounds.
+
+The ordered candidate covariates were age, menopausal status, tumour size, grade 3, positive nodes, progesterone receptor and estrogen receptor. Each analysis supplied minimum size 60, arm-specific event minima of 10, a maximum of two conditions, an HR threshold of 1, the established receptor cut settings of 10 and forced cutpoints at 0. Early stopping and optional near-duplicate pruning were off. Forest search used maximal effect with consistency screening, the closed-form `resample` convention, HR consistency threshold 1, and a consistency threshold of 0.90 with two-decimal rounding. DINA ranked by clinical effect. GRF used the clinical-effect-ranked frontier, depth two and discovery floor zero.
+
+Inference keeps the fitted learner and realized candidate family fixed and replays clinical selection within that family. The forest adapter specifies native MR consistency admission for each perturbation. The requested CI definitions retain the native two-term MR, original centered two-term IJ, finite-bank corrections, fallbacks, ordinary influence-norm scale and signed type-1 quantiles.
+
+## Fixed computation
+
+All three methods requested 5,000 observed Gaussian MR draws, 1,000 calibration parents and one 500-draw inner bank shared by the parents, with seed 8316951. At launch 128 logical CPUs, 211 GiB available memory and 125 available R connections were recorded, with a one-minute load of 1.04. The methods ran sequentially. Each requested 70 multisession workers and one numerical-library thread per calibration worker. The native GRF training stage used two threads. Elapsed time runs from the start of each method to return or error, before saving. No method returned a calibration dispatch record. The actual worker counts, parent allocations, completed parent and inner draw counts and usable calibration roots therefore cannot be verified.
+
+| Identifier | MR candidate rows | Observed / parent / inner draws | Workers used | Parents per worker | Elapsed (s) |
+| --- | --- | --- | --- | --- | --- |
+| Forest search | — | — | — | — | 44.269 |
+| DINA | 30 | 5000 / — / — | — | — | 8.048 |
+| GRF | 858 | 5000 / — / — | — | — | 28.236 |
+
+DINA had 4,898 usable observed draws for its subgroup and 4,898 for its complement. GRF had 5,000 usable observed draws for its subgroup and 5,000 for its complement. Both learners reported the original IJ variance source for each target.
+
+\newpage
+
+## Comparison with the previous application
+
+All three fresh attempts had finished and their results or recorded errors had been saved before the v02 numerical table was read. The identifiers that returned a subgroup selected the same rules as v02. A dash marks an unreturned fresh result. The corresponding v02 values describe only the earlier application.
+
+| Identifier | Target | v02 MR HR | Fresh MR HR | v02 MR-IJ normal CI | Fresh MR-IJ normal CI | v02 calibrated ordinary CI |
+| --- | --- | --- | --- | --- | --- | --- |
+| Forest search | Subgroup | 1.48 | — | 0.613–3.55 | — | 0.666–3.12 |
+| Forest search | Complement | 0.639 | — | 0.386–1.06 | — | 0.504–0.842 |
+| DINA | Subgroup | 1.26 | 1.24 | 0.509–3.13 | 0.489–3.14 | 0.685–2.61 |
+| DINA | Complement | 0.645 | 0.645 | 0.386–1.08 | 0.380–1.09 | 0.499–0.852 |
+| GRF | Subgroup | 1.05 | 1.04 | 0.488–2.25 | 0.476–2.29 | 0.522–2.23 |
+| GRF | Complement | 0.655 | 0.656 | 0.398–1.08 | 0.395–1.09 | 0.512–0.870 |
+
+The v02 report had calibrated intervals for all six targets. This application returned none. The largest DINA limit change was 0.0196 HR units (selected MR-IJ normal lower limit, 0.509 to 0.489). The largest GRF limit change was 0.0394 HR units (selected MR-IJ normal upper limit, 2.25 to 2.29).
+
+The previous forest analysis also used 5,000 observed, 1,000 parent and 500 inner draws. The historical DINA and GRF reporting chains used 10,000 observed, 4,000 parent and 10,000 inner draws each, with separately assigned reporting streams. Thus their MR centers and limits can differ even when the selected rule and ordinary Cox estimates agree. The saved comparison CSV gives both full-precision HR estimates and both pairs of limits for all 24 intervals. Numerical repeatability and coverage were outside this single-run application.
+
+## Reproduction
+
+The standalone source and its forest adapter are packaged beside this report. The new analysis reads the original cohort from the installed survival package. `design.R` defines the data preparation and fixed settings. This report reads the saved learner interval, count and run tables and the forest error record. Only the comparison step reads `gbsg_application_2026-12-04/forest_v02/fixed/three_intervals.csv` from the prior application.
+
+From the repository root, render the saved report with the first two commands. The second block launches a fresh analysis and requires a new results directory.
+
+```sh
+D=development_experimental/learner_ci_2026-12-03/gbsg_70workers
+quarto render "$D/REPORT_GBSG_three_methods_70workers_v01.qmd" --to pdf --no-execute
+```
+
+```sh
+export GBSG_FORESTSEARCH_LIB=dev/scratch/parallel_ci_20261204/lib
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+export BLIS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+Rscript --vanilla "$D/run.R" "$D/results-reproduction"
+```
