@@ -138,14 +138,16 @@ mr_exp_forestsearch_ci <- local({
         if (!is.logical(keep) || length(keep) != 1L || is.na(keep))
           stop("keep_winners must be TRUE or FALSE")
         banks <- make_banks(ref$subject_id, calibration, outer_size, inner_size, seed)
-        inputs <- ref$context[c("df", "candidates", "spec", "selected_members",
-                                "admission", "effect_neighborhood", "mr_inference_args")]
-        inputs <- c(inputs, banks, list(mr = mr, observed_bank = ref$observed_bank,
-                    assembled = ref$assembled, subject_id = ref$subject_id,
-                    include_complement = include_comp, keep_winners = keep,
-                    parallel_args = parallel_args))
-        if (saved_fit) inputs$strict_bank <- TRUE
-        calibrated <- do.call(mr_exp_native_calibration, inputs)
+        # PSOCK nodes retain the startup call stack. Refer to banks and fits
+        # by name so the cluster fingerprint does not serialize them per node.
+        x <- ref$context
+        calibrated <- mr_exp_native_calibration(
+          df = x$df, candidates = x$candidates, spec = x$spec,
+          selected_members = x$selected_members, admission = x$admission,
+          effect_neighborhood = x$effect_neighborhood, mr_inference_args = x$mr_inference_args,
+          mr = mr, star = banks$star, inner = banks$inner, observed_bank = ref$observed_bank,
+          assembled = ref$assembled, subject_id = ref$subject_id, include_complement = include_comp,
+          keep_winners = keep, strict_bank = saved_fit, parallel_args = parallel_args)
         calibrated$bank_sizes <- c(observed = ncol(ref$observed_bank),
                                    outer = ncol(banks$star), inner = ncol(banks$inner))
         calibrated$seed <- seed

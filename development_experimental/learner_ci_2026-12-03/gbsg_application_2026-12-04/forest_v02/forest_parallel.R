@@ -69,11 +69,14 @@ forest_mr_fixed_ci <- local({
       selector(fit, admission, x$digits)
     }
     environment(replay) <- bindings
-    inputs <- x[c("df", "candidates", "selected_members", "spec", "admission",
-                  "effect_neighborhood", "mr_inference_args")]
-    cal <- do.call(replay, c(inputs, banks, list(mr = mr, observed_bank = NULL,
-                       clinical_fit = fixed$clinical, subject_id = fixed$subject_id,
-                       include_complement = TRUE, keep_winners = keep, parallel_args = parallel_args)))
+    # PSOCK startup records this call on every node. Keep the fitted object,
+    # selector binding and multiplier banks out of the recorded expression.
+    cal <- replay(df = x$df, candidates = x$candidates, selected_members = x$selected_members,
+                  spec = x$spec, admission = x$admission, effect_neighborhood = x$effect_neighborhood,
+                  mr_inference_args = x$mr_inference_args, mr = mr, observed_bank = NULL,
+                  star = banks$star, inner = banks$inner, clinical_fit = fixed$clinical,
+                  subject_id = fixed$subject_id, include_complement = TRUE,
+                  keep_winners = keep, parallel_args = parallel_args)
     cal$conditioning <- "Native forest Section 9B MR family with per-draw effect and consistency admission."
     cal$bank_sizes <- c(observed = mr$settings$draws, outer = outer, inner = inner)
     cal$seed <- seed

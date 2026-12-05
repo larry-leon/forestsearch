@@ -38,6 +38,7 @@ fresh_forest <- local({
               identical(opts$sg_focus, "maxeffCons"))
     captured <- native_once(opts)
     fit <- captured$analysis
+    message("Forest native search and observed MR returned.")
     if (!length(fit$sg.harm) || is.null(fit$mr_inference$debiased)) {
       engine <- environment(forestsearch::mr_exp_forestsearch_ci)
       reason <- if (!length(fit$sg.harm)) "The native forest search selected no subgroup." else
@@ -52,6 +53,7 @@ fresh_forest <- local({
     }
     stopifnot(identical(fit$mr_inference$selected_index, captured$native_mr_inputs$sel))
     fixed <- forest_mr_prepare(captured)
+    message("Forest clinical inputs prepared. Starting fixed-bank calibration.")
     forest_mr_fixed_ci(fixed, calibration = calibration, parallel_args = parallel_args)
   }
 })

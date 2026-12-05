@@ -1,0 +1,123 @@
+---
+title: "Hormonal therapy and recurrence-free survival in GBSG"
+subtitle: "Three fresh analyses with 70-worker calibration · v02"
+format:
+  pdf:
+    documentclass: article
+    pdf-engine: pdflatex
+    papersize: letter
+    geometry: [left=0.65in, right=0.65in, top=0.63in, bottom=0.63in]
+    fontsize: 10pt
+    latex-auto-install: false
+execute:
+  enabled: false
+---
+
+## Selected subgroups and induced complements
+
+- *Forest search* selected `{er <= 0} & {size <= 35}`.
+- *DINA* selected `{grade3 >= 1} & {pgr <= 10}`.
+- *GRF* selected `{er <= 0}`.
+
+Estrogen receptor (`er`) and progesterone receptor (`pgr`) are measured in fmol/l and tumour size in mm. Each complement contains the remaining subjects for that identifier. Counts give subjects (recurrences or deaths).
+
+| Identifier | Target | No therapy | Hormonal therapy | Both arms |
+| --- | --- | --- | --- | --- |
+| Forest search | Subgroup | 38 (19) | 23 (15) | 61 (34) |
+| Forest search | Complement | 402 (186) | 223 (79) | 625 (265) |
+| DINA | Subgroup | 63 (33) | 26 (17) | 89 (50) |
+| DINA | Complement | 377 (172) | 220 (77) | 597 (249) |
+| GRF | Subgroup | 56 (29) | 26 (16) | 82 (45) |
+| GRF | Complement | 384 (176) | 220 (78) | 604 (254) |
+
+## Hazard ratios and two-sided 95% intervals
+
+24 of 24 requested intervals were available. Every method returned all four interval constructions for the selected subgroup and its complement. The hazard ratio compares hormonal therapy with no hormonal therapy. The three adjusted intervals in each row share the two-term MR point estimate.
+
+| Identifier | Target | Unadjusted HR (CI) | MR HR | MR-IJ normal CI | Calibrated ordinary CI | Calibrated IJ CI |
+| --- | --- | --- | --- | --- | --- | --- |
+| Forest search | Subgroup | 2.54 (1.25–5.17) | 1.48 | 0.613–3.55 | 0.666–3.12 | 0.737–2.98 |
+| Forest search | Complement | 0.608 (0.469–0.789) | 0.639 | 0.386–1.06 | 0.504–0.842 | 0.504–0.853 |
+| DINA | Subgroup | 1.60 (0.880–2.91) | 1.24 | 0.489–3.14 | 0.679–2.49 | 0.750–3.13 |
+| DINA | Complement | 0.629 (0.482–0.821) | 0.645 | 0.380–1.09 | 0.509–0.857 | 0.506–0.866 |
+| GRF | Subgroup | 1.95 (1.04–3.67) | 1.04 | 0.476–2.29 | 0.525–2.27 | 0.572–2.10 |
+| GRF | Complement | 0.615 (0.472–0.801) | 0.656 | 0.395–1.09 | 0.523–0.872 | 0.522–0.876 |
+
+Each calibrated ordinary interval included HR 1 in the selected subgroup and lay below 1 in its complement. All six MR-IJ normal intervals included 1. Each result concerns the subgroup chosen by its own identifier or its induced complement. Separate target-specific intervals do not establish a treatment-by-subgroup interaction.
+
+\newpage
+
+## The execution failure and repair
+
+The saved forest error was reproduced with the original installation and the v02 prepared forest fit used solely for diagnosis. Seventy deterministic parent columns and two shared inner columns reached the original adapter. Its call to `mr_exp_calibration_bank()` entered `setup_parallel_SGcons()` and attempted to start the multisession pool. While fingerprinting the newly constructed 70-node PSOCK cluster, `future` called `uuid(cl)`, then `md5sum(bytes=serialize(x, connection=NULL))`. The serialized input was 2,500,903,600 bytes. This exceeded the 2,147,483,647-element integer-length limit in that hashing path. The captured stack ended before a parent calculation began. The error handler recorded zero accompanying warnings.
+
+Each PSOCK node carried the launch call stack in its `calls` attribute. The calibration entry points had used `do.call()` with fitted inputs, large matrices and a function, embedding their values directly in those calls. Recording that stack on 70 nodes amplified the serialized object. Replacing those invocations with ordinary named-argument calls keeps the inputs bound to symbols on the stack. The package learner and checkout forest paths retain the same selector, numerical arguments and doFuture backend. A small check of the repaired boundary returned all 70 parent rows. Its one-parent tasks reused workers, so a probe assertion expecting 70 distinct PIDs failed. In the full application, the initialized pool and the PIDs attached to completed parents are recorded separately. The complete fresh run below used the original data and the declared production banks. The original condition call, compact stack and probe outcome are saved under `repaired/diagnosis/`.
+
+## Executed banks and worker assignments
+
+Each method started from the original cohort and requested 5,000 observed Gaussian MR draws, 1,000 calibration parents and one 500-draw inner bank shared across parents. Seed 8316951 applied throughout. The three methods ran one at a time with one numerical-library thread per calibration worker. The GRF fitting stage used the established two native threads. The wall times below cover fitting and inference through return, before output serialization.
+
+| Identifier | MR rows | Observed / parents / inner | Pool size | Distinct worker PIDs | Parents per worker | Elapsed (s) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Forest search | 1744 | 5000 / 1000 / 500 | 70 | 15 | 14–242 | 40.729 |
+| DINA | 30 | 5000 / 1000 / 500 | 70 | 17 | 14–501 | 6.334 |
+| GRF | 858 | 5000 / 1000 / 500 | 70 | 17 | 14–258 | 27.433 |
+
+The coordinator retained each parent's original index. The recorded worker counts come from those parent assignments. Signed type-1 quantiles use each method and target's pooled usable roots.
+
+| Identifier | Target | Usable observed MR / 5,000 | Calibrated ordinary roots / 1,000 | Calibrated IJ roots / 1,000 |
+| --- | --- | --- | --- | --- |
+| Forest search | Subgroup | 4970 | 989 | 989 |
+| Forest search | Complement | 4970 | 989 | 989 |
+| DINA | Subgroup | 4898 | 978 | 978 |
+| DINA | Complement | 4898 | 978 | 978 |
+| GRF | Subgroup | 5000 | 1000 | 1000 |
+| GRF | Complement | 5000 | 1000 | 1000 |
+
+The application warning files contain no entries.
+
+## Data and clinical analysis
+
+All 686 subjects in `survival::gbsg` retained their original order. Follow-up in months was `rfstime / 30.4375`, with `status = 1` denoting recurrence or death. The source analysis treats hormonal therapy as randomized. Individual randomization status is masked in the distributed data. Each target used the treatment-only Cox model with Efron ties and `hormon = 0` as the reference. Estimation, studentization and limits use log HR. The tables exponentiate estimates and limits.
+
+\newpage
+
+## Search and inference settings
+
+Candidate variables in order were age, menopausal status, tumour size, grade 3, positive nodes, progesterone receptor and estrogen receptor. The native settings were minimum size 60, observed arm-specific event minima of 10, up to two conditions, HR threshold 1, receptor cut settings of 10 and forced cuts at 0. Early stopping and optional near-duplicate pruning were off. Forest search used maximal effect with consistency screening, the native resample consistency threshold of 0.90 with two-decimal rounding, and HR consistency threshold 1. DINA used clinical-effect ranking. GRF used clinical-effect frontier ranking with depth two and discovery floor zero.
+
+Inference keeps each fitted identifier and its native realized MR family fixed. Forest search replays its native effect and consistency screen. Each complement follows the same selected identity. The original centered two-term IJ, finite-bank subtraction and fallbacks, target-specific usable draws, ordinary influence norm and signed type-1 quantiles are retained.
+
+## Comparison with previous applications
+
+The comparisons used saved numerical records after the new results were written. The v01 70-worker application returned 8 native intervals across DINA and GRF and no forest interval. DINA and GRF reproduced the v01 selected rules. The earlier completed three-method application reported calibrated intervals for all targets. The three current rule labels match that earlier application.
+
+The table gives the largest absolute difference between available two-sided HR limits for each identifier. A dash means no comparable returned endpoints.
+
+| Identifier | Versus v01 70-worker run | Versus earlier complete application |
+| --- | --- | --- |
+| Forest search | — | <0.00000000001 |
+| DINA | <0.00000000001 | 0.286 (selected, calibrated IJ, upper) |
+| GRF | <0.00000000001 | 0.0402 (selected, calibrated ordinary, upper) |
+
+The earlier complete forest run also used 5,000/1,000/500 draws. Its DINA and GRF intervals came from separate reporting streams and larger banks of 10,000/4,000/10,000. The full-precision comparison file retains both estimates and endpoints, interval availability, and the selected rule for all three records. The current application evaluates one fitted dataset with the declared banks.
+
+## Reproduction
+
+The standalone application is `run.R` with `design.R`, `fresh_forest.R` and `adapter/`. The repaired run and the v01 attempt have separate output trees. From the repository root, the first block renders the saved QMD with execution disabled. The second block installs the experimental package and runs fresh inference to unused output directories. Full fitted results from the reported run are retained locally in `dev/scratch/gbsg_70workers_repair/native/`.
+
+```sh
+D=development_experimental/learner_ci_2026-12-03/gbsg_70workers
+quarto render "$D/REPORT_GBSG_three_methods_70workers_v02.qmd" --to pdf --no-execute
+```
+
+```sh
+export GBSG_FORESTSEARCH_LIB=dev/scratch/gbsg_70workers_repair/lib
+mkdir -p "$GBSG_FORESTSEARCH_LIB"
+R CMD INSTALL --library="$GBSG_FORESTSEARCH_LIB" .
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+export BLIS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+Rscript --vanilla "$D/run.R" "$D/reproduction/results" "$D/reproduction/native"
+```
+
+The read-only `repaired/verify_results.R` checks saved native estimates, memberships, interval availability and actual dispatch. `repaired/report.py` reads the saved CSVs to make this QMD and the full-precision comparison.

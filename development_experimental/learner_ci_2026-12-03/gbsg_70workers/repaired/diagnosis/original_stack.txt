@@ -1,0 +1,34 @@
+Previous native forest fit used only to enter the original maxeffCons calibration adapter.
+Installed package: /home/larryleon/Documents/GitHub/forestsearch/dev/scratch/parallel_ci_20261204/lib/forestsearch
+Package code SHA-256: 2a725dcd3b6d00dc626b8e21efa30c59d929bd3c1dae987de0f267ef964eda92
+Probe: 70 multisession workers, 70 deterministic parents, 2 shared inner columns.
+ERROR: long vectors not supported yet: ../../../include/Rinlinedfuns.h:551
+CONDITION CALL: md5sum(bytes=serialize(x, connection=NULL))
+001 tryCatch(withCallingHandlers(forest_mr_fixed_ci(fixed, calibration=control, parallel_args=pool), error=capture, warning=function(<pairlist:1>, <language:4>, NULL)), error=identity)
+002 tryCatchList(expr, classes, parentenv, handlers)
+003 tryCatchOne(expr, names, parentenv, [[(handlers, <integer:1>))
+004 doTryCatch(return(expr), name, parentenv, handler)
+005 withCallingHandlers(forest_mr_fixed_ci(fixed, calibration=control, parallel_args=pool), error=capture, warning=function(<pairlist:1>, {(<language:3>, <language:3>, <language:3>), NULL))
+006 forest_mr_fixed_ci(fixed, calibration=control, parallel_args=pool)
+007 do.call(replay, c(inputs, banks, list(mr=mr, observed_bank=NULL, clinical_fit=<language:3>, subject_id=<language:3>, include_complement=<logical:1>, keep_winners=keep, parallel_args=parallel_args)))
+008 <function>(df=<list:686x70>, candidates=<list:1744>, selected_members=<integer:61>, spec=<list:8>, admission=<list:2>, effect_neighborhood=<double:1>, mr_inference_args=<list:6>, star=<double:686x70>, inner=<double:686x2>, mr=<list:20>, observed_bank=NULL, clinical_fit=<list:11>, subject_id=<character:686>, include_complement=<logical:1>, keep_winners=<logical:1>, parallel_args=<list:3>)
+009 mr_exp_calibration_bank(fit, star, inner, select=selector, keep_winners=keep_winners, parallel_args=parallel_args)
+010 mr_exp_dispatch_calibration(outer, shared, parallel_args)
+011 ::(forestsearch, setup_parallel_SGcons)(parallel_args)
+012 ::(future, plan)(::(future, multisession), workers=n_workers)
+013 plan_set(newStack, skip=.skip, cleanup=.cleanup, init=.init, debug=debug)
+014 plan_init([[(stack, <double:1>), debug=debug)
+015 makeFutureBackend(evaluator, debug=debug)
+016 do.call(factory, args=args, envir=envir)
+017 <function>(workers=<integer:1>)
+018 ClusterFutureBackend(workers=workers, rscript_libs=rscript_libs, interrupts=interrupts, gc=gc, earlySignal=earlySignal, ...)
+019 $(clusterRegistry, startCluster)(workers, makeCluster=.makeCluster, ..., debug=debug)
+uuid source: RichSOCKcluster/SOCKcluster/cluster, nodes: 70, first-node attributes: names,options,calls,class
+020 uuid(cl)
+021 md5(source)
+md5sum raw input bytes: 2500903600
+022 md5sum(bytes=serialize(x, connection=NULL))
+023 .handleSimpleError(<function>, long vectors not supported yet: ../../../include/Rinlinedfuns.h:551, ::(base, quote)(md5sum(bytes=<language:3>)))
+024 h(simpleError(msg, call))
+Warnings captured: 0
+Result: failed at captured boundary

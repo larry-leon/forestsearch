@@ -84,7 +84,7 @@ publish <- function(tag, x, elapsed, folder) {
   count <- function(x) if (length(x)) as.integer(x) else NA_integer_
   record <- data.frame(method = tag, selected_rule = paste(x$analysis$sg.harm, collapse = " & "),
     observed = count(mr$settings$draws), parents = count(n["outer"]), inner = count(n["inner"]),
-    seed = seed, requested_workers = design$parallel_args$workers,
+    seed = seed, requested_workers = design$parallel_args$workers, pool_size = count(dispatch$pool_size),
     workers = if (length(pids)) length(per_worker) else NA_integer_,
     min_parents = if (length(pids)) min(per_worker) else NA_integer_,
     max_parents = if (length(pids)) max(per_worker) else NA_integer_,
@@ -117,9 +117,16 @@ for (tag in tags) {
   dir_now <- file.path(out, tag)
   dir.create(dir_now)
   message(format(Sys.time()), " Starting ", tag)
+  warning_messages <- character()
   start <- proc.time()[["elapsed"]]
-  attempt <- tryCatch(analyze_once(tag, design$options[[tag]]), error = identity)
+  attempt <- tryCatch(withCallingHandlers(
+    analyze_once(tag, design$options[[tag]]),
+    warning = function(w) warning_messages <<- c(warning_messages, conditionMessage(w))
+  ), error = identity)
   elapsed <- proc.time()[["elapsed"]] - start
+  counts <- table(warning_messages)
+  write_csv(data.frame(message = as.character(names(counts)), occurrences = as.integer(counts)),
+            file.path(dir_now, "warnings.csv"))
   if (inherits(attempt, "error")) {
     failures <- c(failures, tag)
     write_csv(data.frame(method = tag, elapsed_seconds = elapsed, reason = conditionMessage(attempt)),
@@ -128,9 +135,20 @@ for (tag in tags) {
   } else {
     if (!is.null(archive)) save_rds(attempt, file.path(archive, paste0(tag, ".rds")))
     publish(tag, attempt, elapsed, dir_now)
+    expected <- expand.grid(target = c("selected", "complement"),
+                            method = c("Naive unadjusted", "Original normal MR-IJ",
+                                       "calibrated_ordinary", "calibrated_ij"),
+                            stringsAsFactors = FALSE)
+    rows <- attempt$intervals
+    if (!identical(sort(paste(rows$target, rows$method)), sort(paste(expected$target, expected$method))) ||
+        !all(rows$available %in% TRUE & is.finite(rows$lower_95_two_sided) &
+             is.finite(rows$upper_95_two_sided))) {
+      failures <- c(failures, tag)
+      message(tag, " returned incomplete intervals. See intervals.csv for target-specific reasons.")
+    }
     message(format(Sys.time()), " Saved ", tag)
   }
   rm(attempt)
   gc(verbose = FALSE)
 }
-if (length(failures)) stop("Failed method(s): ", paste(failures, collapse = ", "))
+if (length(failures)) stop("Incomplete method(s): ", paste(failures, collapse = ", "))

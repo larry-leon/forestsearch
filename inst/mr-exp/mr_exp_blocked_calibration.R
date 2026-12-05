@@ -161,7 +161,7 @@ mr_exp_dispatch_calibration <- function(outer, shared, parallel_args) {
       usable_selected=sum(res$n_inner_sub,na.rm=TRUE),
       usable_complement=sum(res$n_inner_comp,na.rm=TRUE))
   }
-  attr(res, "parallel_dispatch") <- list(plan=parallel_args$plan, coordinator_pid=Sys.getpid(),
+  attr(res, "parallel_dispatch") <- list(plan=parallel_args$plan, pool_size=workers, coordinator_pid=Sys.getpid(),
     worker_pid=rep(vapply(parts, "[[", integer(1), "pid"),
                    lengths(lapply(parts, "[[", "index")))[in_order])
   res
