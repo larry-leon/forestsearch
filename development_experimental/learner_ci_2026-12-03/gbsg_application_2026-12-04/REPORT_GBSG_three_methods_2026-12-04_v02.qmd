@@ -1,0 +1,86 @@
+---
+title: "Hormonal therapy and recurrence-free survival in GBSG"
+subtitle: "Forest search, DINA and GRF subgroup analyses"
+date: "2026-12-04"
+format:
+  pdf:
+    documentclass: article
+    geometry: [left=0.73in, right=0.73in, top=0.65in, bottom=0.65in]
+    fontsize: 10pt
+    papersize: letter
+    pdf-engine: pdflatex
+    latex-auto-install: false
+execute:
+  enabled: false
+---
+
+Forest search with maximal-effect consistency screening selected 61 subjects with estrogen receptor at most 0 fmol/l and tumour size at most 35 mm. Within this subgroup, the unadjusted hazard ratio for hormonal therapy versus no hormonal therapy was 2.54. The two-term MR estimate was 1.48, with a calibrated ordinary 95% interval of 0.666–3.12. In the 625-subject complement, the MR estimate was 0.639 and the primary interval was 0.504–0.842.
+
+## Hazard ratios and two-sided 95% intervals
+
+An HR above 1 indicates a higher fitted hazard of recurrence or death on hormonal therapy. Each row uses the same MR estimate for the MR-IJ normal, calibrated ordinary and calibrated IJ intervals. All 24 requested intervals were available.
+
+| Identifier | Target | Unadj. HR | Unadj. CI | MR HR | MR-IJ normal CI | Calibrated ordinary CI | Calibrated IJ CI |
+|---|---|---|---|---|---|---|---|
+| Forest search | Subgroup | 2.54 | 1.25–5.17 | 1.48 | 0.613–3.55 | 0.666–3.12 | 0.737–2.98 |
+| Forest search | Complement | 0.608 | 0.469–0.789 | 0.639 | 0.386–1.06 | 0.504–0.842 | 0.504–0.853 |
+| DINA | Subgroup | 1.60 | 0.880–2.91 | 1.26 | 0.509–3.13 | 0.685–2.61 | 0.746–3.42 |
+| DINA | Complement | 0.629 | 0.482–0.821 | 0.645 | 0.386–1.08 | 0.499–0.852 | 0.500–0.849 |
+| GRF | Subgroup | 1.95 | 1.04–3.67 | 1.05 | 0.488–2.25 | 0.522–2.23 | 0.565–2.14 |
+| GRF | Complement | 0.615 | 0.472–0.801 | 0.655 | 0.398–1.08 | 0.512–0.870 | 0.511–0.872 |
+
+For all three identifiers the primary calibrated ordinary interval includes 1 in the selected subgroup and lies below 1 in its complement. The MR-IJ normal interval includes 1 in each complement. Each comparison concerns the subjects selected by that identifier and their own complement. These results do not establish treatment-effect modification.
+
+## Membership and events
+
+DINA selected grade 3 disease with progesterone receptor at most 10 fmol/l. GRF selected estrogen receptor at most 0 fmol/l, which includes the entire selected forest-search subgroup. The table gives subjects (events) by treatment arm.
+
+| Identifier | Target | No therapy | Hormonal therapy | Both arms |
+|---|---|---|---|---|
+| Forest search | Subgroup | 38 (19) | 23 (15) | 61 (34) |
+| Forest search | Complement | 402 (186) | 223 (79) | 625 (265) |
+| DINA | Subgroup | 63 (33) | 26 (17) | 89 (50) |
+| DINA | Complement | 377 (172) | 220 (77) | 597 (249) |
+| GRF | Subgroup | 56 (29) | 26 (16) | 82 (45) |
+| GRF | Complement | 384 (176) | 220 (78) | 604 (254) |
+
+\newpage
+
+## Data and clinical specification
+
+The German Breast Cancer Study Group cohort contains all 686 subjects with complete prognostic data in `survival::gbsg`, from the 720-subject node-positive breast cancer study. There were 299 recurrences or deaths. The distributed data mask individual randomization status. As in the source article, this analysis treats hormonal therapy as randomized. Therapy is coded 1 and no therapy 0. Follow-up in months is `rfstime / 30.4375`. Event status 1 denotes recurrence or death, with censoring at the last recurrence-free follow-up.
+
+The analysis uses the saved data and original row order. Each target has a treatment-only Cox model, `Surv(time_months, status) ~ hormon`, with Efron ties. Inference uses the native log-HR scale. The reported HRs exponentiate the estimates and limits. The seven search covariates, in order, are age, menopausal status, tumour size, grade 3 versus grades 1–2, positive nodes, progesterone receptor and estrogen receptor. The common options were `is.RCT=TRUE`, `est.scale="hr"`, seed 8316951, receptor quantile cut settings of 10, forced receptor cutpoints at 0, `n.min=60`, `d0.min=d1.min=10`, `maxk=2`, HR threshold 1, and no early stopping.
+
+**Forest search.** The consistency identifier used `sg_focus="maxeffCons"`, closed-form split consistency (`consistency_method="resample"`), `hr.consistency=1` and a consistency threshold of 0.90 after rounding to two decimal places. Nine observed candidate rows passed the consistency screen. The unchanged native MR construction reselects on its own 1,744-row ledger, including exact duplicate memberships in their original order. It recomputes effect and consistency admission on each perturbation and takes the first maximal passing effect. This MR ledger retains the native size boundary and omits the observed per-arm event minima. In the original 5,000 draws, 572 winners failed at least one of those event minima. Zero perturbation recovered the observed subgroup at native row 150. The induced complement has estrogen receptor above 0 or tumour size above 35 mm.
+
+**DINA and GRF.** Both used `sg_focus="eff"` with clinical-effect ranking. DINA used its two-fold Cox fit with the native logistic propensity and unit censoring factors. Its realized family contained 30 ordered rows. GRF used frontier selection, depth two and discovery floor zero. Its fitted restricted-mean survival discovery horizon was 62.3 months and its realized family contained 858 ordered rows. DINA's complement has grade 1–2 or progesterone receptor above 10 fmol/l. GRF's complement has estrogen receptor above 0 fmol/l.
+
+Inference keeps the fitted identifiers and realized MR candidate families fixed. Each perturbation replays clinical selection within its native family, and the complement follows that same selection. Optional near-duplicate pruning remained off. These target-specific intervals have no simultaneous coverage claim. This single cohort cannot estimate coverage or rank the performance of the three identifiers.
+
+\newpage
+
+## Fixed draws, availability and provenance
+
+The source article specifies **5,000 observed MR draws, 1,000 outer draws and 500 inner draws**, with seed 8316951. It gives the outer and inner counts for its field calculation. This application carried those counts into one execution of the existing calibrated ordinary and calibrated IJ calculation. Both used the same 1,000 Gaussian parent draws and the same bank of 500 inner draws shared across parents. The ordinary calibration path read the original 5,000-draw Gaussian MR estimates, target-specific counts and two-term IJ scales directly from the cached fit.
+
+Forest search returned a subgroup on 4,970 of the original 5,000 draws. Eleven of the 1,000 calibration parents selected no subgroup. Each calibrated method had 989 usable roots for the subgroup and 989 for its complement. All contributing parent IJ scales used the original IJ. The calculation retained both MR correction terms, the centered two-term IJ, native finite-bank variance subtraction and fallbacks, ordinary influence-norm studentization, child-selected immediate-parent centering and signed type-1 calibration quantiles. Forest endpoint repeatability was **not assessed**.
+
+The saved DINA and GRF intervals came from their independent v01 reporting chains with 10,000 observed, 4,000 parent and 10,000 shared inner draws each. These earlier results and their precision assessments were reused unchanged. Calibrated ordinary met the v01 two-sided precision criterion for the DINA complement and GRF subgroup. Both DINA subgroup endpoints and the GRF complement lower endpoint exceeded the criterion. Supporting calibrated IJ exceeded the two-sided criterion for all four historical targets. These precision findings describe variation across multiplier banks on fixed data.
+
+The forest calibration took **9.135 seconds** including bank generation (11.24 seconds for the full R process, peak RSS 473 MiB). The cached native forest fit had previously taken 17.26 seconds. Within the study directory, `forest_v02/inputs/forest.rds` retains that native forest fit and `forest_v02/inputs/clinical.rds` retains the prepared clinical inputs. The application used the installed forestsearch 0.5.0 implementation and the forest selector recorded at commit `ce2ad4f0`. Source data preparation and draw settings are in `vignettes/articles/gbsg-table1.qmd`. The historical learner results are in `results/DINA/` and `results/GRF/`, preserved at commit `971d0b69`.
+
+## Inspect and reproduce
+
+The saved-record checks matched the four native forest estimates and intervals, both calibrated centers, all arm counts and the original hashes of 36 v01 files. From the repository root, the following commands inspect the saved forest result, assemble the machine-readable three-method tables and render this report without running inference.
+
+```bash
+S=development_experimental/learner_ci_2026-12-03/gbsg_application_2026-12-04
+F="$S/forest_v02/fixed"
+Rscript --vanilla "$F/application.R" inspect
+Rscript --vanilla "$F/collect.R"
+REPORT=REPORT_GBSG_three_methods_2026-12-04_v02.qmd
+quarto render "$S/$REPORT" --to pdf --no-execute
+```
+
+For a fresh reproduction, use `Rscript --vanilla "$F/application.R" run` with the recorded package and cached inputs. This command reads the result if it is already present. The working-scale result retains the one-sided bounds as well as the reported two-sided intervals.
