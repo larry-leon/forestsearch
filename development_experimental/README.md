@@ -1,6 +1,6 @@
 # Experimental multiplier resampling
 
-The authoritative development branch is `forestsearch:experimental/mr-development`. The finite-bank and ordinary-scale numerical checkpoint is `3d631f6dfe0a4d4e7a69259f5f9516a840989f2e`. The 3,000-dataset Cox campaign ran at implementation commit `bfa2d18715446aa188643fb21ec2cc298cb3682a`. Its [coverage report](cox_mr_coverage_2026-12-03/REPORT_Cox_MR_coverage_evaluation.pdf), [aggregate records](cox_mr_coverage_2026-12-03/results/) and [reproduction instructions](cox_mr_coverage_2026-12-03/README.md) are maintained here. The dated studies and drivers are checkout resources. The calibrated DINA/GRF package API is described below.
+The authoritative development branch is `forestsearch:experimental/mr-development`. The finite-bank and ordinary-scale numerical checkpoint is `3d631f6dfe0a4d4e7a69259f5f9516a840989f2e`. The 3,000-dataset Cox campaign ran at implementation commit `bfa2d18715446aa188643fb21ec2cc298cb3682a`. Its [coverage report](cox_mr_coverage_2026-12-03/REPORT_Cox_MR_coverage_evaluation.pdf), [aggregate records](cox_mr_coverage_2026-12-03/results/) and [reproduction instructions](cox_mr_coverage_2026-12-03/README.md) are maintained here. The dated studies and drivers are checkout resources. The installed package supports fixed-draw calibration for forest search, DINA and GRF.
 
 ## Analyze an observed trial
 
@@ -30,9 +30,9 @@ analysis$intervals
 
 The integrated clinical path supports two fixed overlapping candidates, unscreened maximum fitted effect, and induced complements. The blocked arithmetic accepts arbitrary candidate counts and column-specific masks. Targeted tests include a three-candidate selection gate, differing usable sets, Cox robust variance and logistic HC3. A separate fixed-grid forest-search entry point now replays the closed-form consistency screen. Its supported settings, boundary differences, Cox/logistic tests and remaining requirements for S4, GRF and DINA are documented in the [identifier status](cox_mr_unequal_2026-12-03/IDENTIFIER_STATUS.md). See `mr_accelerated_calibration_2026-12-03/validate.R` and its saved results. Historical one-term and iterated investigations are inactive. The scalar two-term reference remains available for conformance.
 
-## Calibrated CIs for existing DINA and GRF analyses
+## Installed calibrated CIs for forest search, DINA and GRF
 
-Load the installed experimental package from any working directory. An existing DINA or GRF `forestsearch` fit with Gaussian MR can be passed directly. The same entry point accepts trial data and the ordinary named `forestsearch()` arguments for either identifier.
+Load the installed experimental package from any working directory. Pass trial data and the native named `forestsearch()` arguments to `mr_exp_forestsearch_ci()`. Forest search uses `subgroup_method = "consistency"` and `sg_focus = "maxeffCons"` for a new Cox HR analysis. DINA and GRF also support a compatible saved native fit with Gaussian MR.
 
 ```r
 library(forestsearch)
@@ -58,19 +58,25 @@ grf <- forestsearch::mr_exp_forestsearch_ci(grf_fit, calibration = draws, parall
 
 The saved fit supplies its observed native MR result. For a new data call, pass the same `parallel_args` alongside the ordinary native arguments and specify the observed count in `mr_inference_args$draws`. The search and calibration stages use the supplied settings in turn. With `parallel_args` omitted, calibration is sequential.
 
-The GBSG maxeffCons forest analysis uses its checkout adapter and its prepared clinical inputs. From the repository root, the single-analysis call is
+For a new Cox forest search, request resample consistency screening and Gaussian two-term IJ with the induced complement. The package captures the native ordered MR family during the search and reapplies its effect and consistency thresholds for each perturbed selection. A saved forest fit alone does not carry all of this state.
 
 ```r
-study <- "development_experimental/learner_ci_2026-12-03/gbsg_application_2026-12-04"
-adapter <- file.path(study, "forest_v02")
-source(file.path(adapter, "forest_parallel.R"))
-fixed <- readRDS(file.path(adapter, "inputs", "clinical.rds"))
-forest <- forest_mr_fixed_ci(fixed, calibration = draws, parallel_args = pool)
+forest <- forestsearch::mr_exp_forestsearch_ci(
+  survival::gbsg, outcome.name = "rfstime", event.name = "status",
+  treat.name = "hormon", id.name = "pid", confounders.name = c("er", "size"),
+  subgroup_method = "consistency", sg_focus = "maxeffCons",
+  consistency_method = "resample", hr.threshold = 1, hr.consistency = 1,
+  pconsistency.threshold = 0.90, conf_force = "er <= 0",
+  mr_inference_args = list(draws = 5000L, seed = 8316951L,
+    multiplier = "gaussian", ci_method = "ij", ij_residual = "two_term",
+    include_complement = TRUE),
+  calibration = draws, parallel_args = pool)
+mr_exp_summary(forest)
 ```
 
-All three calls return working-scale endpoints in `$intervals`. The forest adapter uses local workers with access to the coordinator's compiled selector. Its observed 5,000-draw MR result comes from the v02 fit. Run the bounded supplied-bank check in [parallel_calibration](learner_ci_2026-12-03/parallel_calibration/) to exercise these entry points on the archived fixtures.
+All three calls return working-scale endpoints in `$intervals`. For a parallel call, `attr(forest$calibration$states, "parallel_dispatch")` records the initialized pool size and the worker PID assigned to each parent. The [three-method GBSG application](learner_ci_2026-12-03/three_method_installed_ci/) includes runnable installed-package examples and the fixed-draw settings used for the reported intervals.
 
-### Numerical precision on one fitted analysis
+### Numerical precision on a fitted DINA or GRF analysis
 
 Call the exported `mr_exp_application_precision(fit, checkpoint_dir, workers, requested_interval = "two-sided")` to assess both ends of the reported interval on the native coefficient scale. Use `"lower"` (the default) or `"upper"` for a one-sided bound. Calibrated ordinary precision for both targets drives refinement. Inspect `endpoint_precision` for single-endpoint SDs and paired changes and `final_intervals` for the independent result, requested availability and precision status. Use `mr_exp_assess_interval()` to reassess saved chains. The [installed-package report](learner_ci_2026-12-03/package_api_2026-12-04/REPORT_DINA_GRF_package_API_2026-12-04_v01.qmd) gives the installation, inference and read-only inspection commands.
 

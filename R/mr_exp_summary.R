@@ -154,7 +154,9 @@ mr_exp_summary_metadata <- function(x, key) {
     if (!length(est)) return(NA_real_)
     if (log_scale) log(est) else est
   }
-  data.frame(fit = key, learner = toupper(native$subgroup_method %||% NA_character_),
+  method <- native[["subgroup_method"]] %||% native$args_call_all$subgroup_method
+  learner <- if (identical(method, "consistency")) "Forest search" else toupper(method %||% NA_character_)
+  data.frame(fit = key, learner = learner,
              selected_rule = if (length(rule)) paste(rule, collapse = " & ") else NA_character_,
              n_selected = unname(sizes["selected"]), n_complement = unname(sizes["complement"]),
              measure = measure, log_scale = log_scale, selected_center = center(mr),

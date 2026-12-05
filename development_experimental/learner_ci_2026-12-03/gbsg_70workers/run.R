@@ -1,20 +1,30 @@
 # Rscript --vanilla run.R [new_results_directory] [optional_new_full_fit_directory]
+# Rscript --vanilla run.R --installed new_results_directory [new_full_fit_directory [method]]
 # The only data input is survival::gbsg. Each identifier is called once.
 args <- commandArgs(TRUE)
-stopifnot(length(args) <= 2L)
+installed <- identical(args[1L], "--installed")
+if (installed) args <- args[-1L]
+if (installed) stopifnot(length(args) >= 1L, length(args) <= 3L) else stopifnot(length(args) <= 2L)
 here <- dirname(normalizePath(sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))))
 out <- if (length(args)) args[[1L]] else file.path(here, "results")
-archive <- if (length(args) == 2L) args[[2L]]
+archive <- if (length(args) >= 2L) args[[2L]]
 lib <- Sys.getenv("GBSG_FORESTSEARCH_LIB")
 if (nzchar(lib)) .libPaths(c(normalizePath(lib, mustWork = TRUE), .libPaths()))
 library(forestsearch)
-stopifnot("parallel_args" %in% names(formals(mr_exp_forestsearch_ci)),
-          is.function(environment(mr_exp_forestsearch_ci)$mr_exp_dispatch_calibration),
-          is.function(getFromNamespace(".mr_exp_forest_worker_scan", "forestsearch")))
+if (installed && nzchar(lib))
+  stopifnot(identical(find.package("forestsearch"), normalizePath(file.path(lib, "forestsearch"))))
+stopifnot("parallel_args" %in% names(formals(mr_exp_forestsearch_ci)))
+if (!installed)
+  stopifnot(is.function(environment(mr_exp_forestsearch_ci)$mr_exp_dispatch_calibration),
+            is.function(getFromNamespace(".mr_exp_forest_worker_scan", "forestsearch")))
 source(file.path(here, "design.R"))
-source(file.path(here, "fresh_forest.R"))
+if (!installed) source(file.path(here, "fresh_forest.R"))
 design <- gbsg_design()
 tags <- names(design$options)
+if (length(args) == 3L) {
+  stopifnot(args[[3L]] %in% tags)
+  tags <- args[[3L]]
+}
 if (any(file.exists(file.path(out, tags)))) stop("Choose an output directory without prior method results.")
 if (!is.null(archive) && any(file.exists(file.path(archive, paste0(tags, ".rds")))))
   stop("Choose a fresh full-fit directory.")
@@ -41,6 +51,7 @@ versions <- data.frame(R = R.version.string, installed = find.package("forestsea
                                          algo = "sha256"), data_sha256 = sha(design$data),
   logical_cpus = as.integer(parallelly::availableCores()), free_connections = parallelly::freeConnections(),
   started = format(Sys.time(), "%Y-%m-%d %H:%M:%S %Z"))
+if (installed) versions$entry_point <- "forestsearch::mr_exp_forestsearch_ci"
 write_csv(versions, file.path(out, "provenance.csv"))
 
 analyze_once <- function(tag, opts) {
@@ -62,7 +73,7 @@ analyze_once <- function(tag, opts) {
   }
   RNGkind("Mersenne-Twister", "Inversion", "Rejection")
   set.seed(opts$seedit)
-  if (tag == "forest") return(fresh_forest(opts, design$calibration, design$parallel_args))
+  if (tag == "forest" && !installed) return(fresh_forest(opts, design$calibration, design$parallel_args))
   do.call(forestsearch::mr_exp_forestsearch_ci, c(opts, list(calibration = design$calibration)))
 }
 

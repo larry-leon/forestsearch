@@ -2,7 +2,7 @@
 # construction, MR options and outputs. The local function bindings expose
 # inputs normally discarded by the public DINA and GRF branches. Each binding
 # belongs to this call; the package namespace and other analyses are untouched.
-mr_exp_native_runtime <- function(observed_bank, id_name) {
+mr_exp_native_runtime <- function(observed_bank, id_name, forest = FALSE) {
   ns <- asNamespace("forestsearch")
   scope <- new.env(parent = ns)
   saved <- new.env(parent = emptyenv())
@@ -19,6 +19,10 @@ mr_exp_native_runtime <- function(observed_bank, id_name) {
     apply_mr(...)
   }
   scope$.fs_mr_assemble <- function(df, candidates, spec) {
+    # The consistency path calls fs_mr_inference directly. Its assembly
+    # happens in that call's own frame, before its MR winners and complement
+    # columns exist. Read the completed frame after the search returns.
+    if (forest) saved$forest_frame <- parent.frame()
     saved$assembled <- ns$.fs_mr_assemble(df, candidates, spec)
     saved$assembled
   }
@@ -35,8 +39,8 @@ mr_exp_native_runtime <- function(observed_bank, id_name) {
                                   "subject-by-draw matrix of the native dimensions")
         stop(saved$bank_error, call. = FALSE)
       }
-      df <- saved$context$df
-      ids <- df[[saved$id_name]]
+      df <- if (forest) saved$forest_frame$df else saved$context$df
+      ids <- if (forest) df$id else df[[saved$id_name]]
       if (is.null(ids)) ids <- if ("id" %in% names(df)) df$id else seq_len(n)
       if (!is.null(rownames(observed_bank)) &&
           !identical(rownames(observed_bank), as.character(ids))) {
@@ -45,7 +49,7 @@ mr_exp_native_runtime <- function(observed_bank, id_name) {
       }
       bank <- observed_bank
     }
-    saved$bank <- bank
+    if (!forest) saved$bank <- bank
     bank
   }
   # The package rejects MR for native-statistic DINA, DR-ranked GRF and the
@@ -62,7 +66,8 @@ mr_exp_native_runtime <- function(observed_bank, id_name) {
 
 mr_exp_native_reference <- function(args, observed_bank = NULL) {
   id_name <- if (is.null(args$id.name)) "id" else args$id.name
-  runtime <- mr_exp_native_runtime(observed_bank, id_name)
+  forest <- identical(args$subgroup_method, "consistency")
+  runtime <- mr_exp_native_runtime(observed_bank, id_name, forest)
   saved <- runtime$saved
   warnings <- character()
   run <- function(arguments) {
@@ -78,6 +83,22 @@ mr_exp_native_reference <- function(args, observed_bank = NULL) {
   })
   if (!is.null(saved$bank_error)) stop(saved$bank_error, call. = FALSE)
 
+  if (forest) {
+    context <- NULL
+    frame <- saved$forest_frame
+    if (is.environment(frame)) {
+      fields <- c("df", "candidates", "spec", "selected_members", "admission",
+                  "effect_neighborhood", "asm", "sel", "t_g", "digits",
+                  "include_complement", "winset", "Bc", "bh_c", "sdv_c")
+      context <- mget(intersect(fields, ls(frame, all.names = TRUE)), frame, inherits = FALSE)
+      context$mr_inference_args <- analysis$args_call_all$mr_inference_args
+    }
+    ref <- mr_exp_native_record(analysis, context, warnings = warnings, reason = reason)
+    # Keep nonselection explicit. Native selected-target MR provides no ITT
+    # inference for the whole cohort in this case.
+    if (!length(ref$members$selected)) ref$members$complement <- seq_along(ref$subject_id)
+    return(ref)
+  }
   mr_exp_native_record(analysis, saved$context, saved$assembled, saved$bank, warnings, reason)
 }
 

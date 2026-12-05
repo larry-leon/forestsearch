@@ -1,7 +1,7 @@
 mr_exp_forestsearch_ci <- local({
   modules <- c("mr_exp_mr_calibration", "mr_exp_blocked_calibration",
                "mr_exp_forest_identifier", "mr_exp_native_reference",
-               "mr_exp_native_calibration")
+               "mr_exp_native_calibration", "mr_exp_forest_consistency")
   # Populate the private engine once, while building/loading the package.
   # The serialized closure retains these bindings alongside its numerical callers.
   module_dir <- mr_exp_resource_dir()
@@ -80,9 +80,17 @@ mr_exp_forestsearch_ci <- local({
     unknown <- setdiff(names(calibration), allowed)
     if (length(unknown)) stop("Unknown calibration control: ", paste(unknown, collapse = ", "))
     saved_fit <- inherits(df.analysis, "forestsearch")
-    method <- if (saved_fit) df.analysis$subgroup_method else args$subgroup_method
-    if (length(method) != 1L || !method %in% c("dina", "grf"))
-      stop("Choose a DINA or GRF analysis (subgroup_method = 'dina' or 'grf')", call. = FALSE)
+    method <- if (saved_fit) df.analysis[["subgroup_method"]] else args$subgroup_method
+    if (saved_fit && is.null(method)) method <- df.analysis$args_call_all$subgroup_method
+    forest <- identical(method, "consistency")
+    if (forest && saved_fit)
+      stop("Forest maxeffCons calibration requires new data. A saved forest fit omits the native MR preparation.",
+           call. = FALSE)
+    if (forest && !identical(args$sg_focus, "maxeffCons"))
+      stop("Forest calibration supports subgroup_method='consistency' with sg_focus='maxeffCons'.",
+           call. = FALSE)
+    if (!isTRUE(method %in% c("dina", "grf", "consistency")))
+      stop("Choose subgroup_method='dina', 'grf', or 'consistency' with sg_focus='maxeffCons'.", call. = FALSE)
     add_mr <- length(mr_inference_args) > 0L
     if (saved_fit && (length(args) || (add_mr && !is.null(df.analysis[["mr_inference"]]))))
       stop("A saved forestsearch fit fixes its native options. Supply calibration controls only.",
@@ -107,7 +115,9 @@ mr_exp_forestsearch_ci <- local({
     }
     include_comp <- !identical(ref$analysis$args_call_all$mr_inference_args$include_complement, FALSE)
     mr <- ref$analysis[["mr_inference"]]
-    conditioning <- "Native MR conditional on the learner's realized candidate family"
+    conditioning <- if (forest)
+      "Native forest Section 9B MR family with per-draw effect and consistency admission." else
+      "Native MR conditional on the learner's realized candidate family"
     unavailable <- function(reason, outer_draws = NA_integer_) {
       list(intervals = mr_exp_native_calibration_rows(mr, reason, outer_draws, include_comp),
            conditioning = conditioning)
@@ -120,6 +130,17 @@ mr_exp_forestsearch_ci <- local({
     if (is.null(reason) && !identical(mr$settings$multiplier, "gaussian"))
       reason <- paste0("Native MR used ", mr$settings$multiplier,
                        " multipliers. Both calibrated methods require a Gaussian observed bank.")
+    if (forest && is.null(reason)) {
+      config <- ref$analysis$args_call_all
+      reason <- if (!identical(ref$spec$outcome_type, "survival") || !identical(ref$spec$effect_measure, "HR"))
+        "Forest maxeffCons calibration currently supports Cox hazard ratios." else
+        if (!identical(config$consistency_method, "resample") || !identical(mr$settings$reselection, "maxeff"))
+          "Forest maxeffCons calibration requires native resample consistency and maximal-effect reselection." else
+        if (!identical(mr$ci_method, "ij") || !identical(mr$ij_residual, "two_term"))
+          "Forest maxeffCons calibration requires ci_method='ij' and ij_residual='two_term'." else
+        if (!include_comp) "Forest maxeffCons calibration requires include_complement=TRUE." else
+        if (is.null(ref$context$asm)) "The native forest MR preparation was unavailable for calibration."
+    }
     if (!is.null(reason)) {
       result <- unavailable(reason)
     } else {
@@ -141,14 +162,23 @@ mr_exp_forestsearch_ci <- local({
         # PSOCK nodes retain the startup call stack. Refer to banks and fits
         # by name so the cluster fingerprint does not serialize them per node.
         x <- ref$context
+        clinical <- selector <- NULL
+        if (forest) {
+          clinical <- mr_exp_forest_clinical(x, ref$subject_id)
+          selector <- mr_exp_forest_selector(clinical, x$admission, x$digits)
+          if (!identical(selector(matrix(clinical$beta_sub, ncol = 1L)), mr$selected_index))
+            stop("Zero-perturbation forest reselection differs from the native selected index.")
+        }
         calibrated <- mr_exp_native_calibration(
           df = x$df, candidates = x$candidates, spec = x$spec,
           selected_members = x$selected_members, admission = x$admission,
           effect_neighborhood = x$effect_neighborhood, mr_inference_args = x$mr_inference_args,
           mr = mr, star = banks$star, inner = banks$inner, observed_bank = ref$observed_bank,
           assembled = ref$assembled, subject_id = ref$subject_id, include_complement = include_comp,
-          keep_winners = keep, strict_bank = saved_fit, parallel_args = parallel_args)
-        calibrated$bank_sizes <- c(observed = ncol(ref$observed_bank),
+          keep_winners = keep, strict_bank = saved_fit, parallel_args = parallel_args,
+          clinical_fit = clinical, selector = selector)
+        if (forest) calibrated$conditioning <- conditioning
+        calibrated$bank_sizes <- c(observed = mr$settings$draws,
                                    outer = ncol(banks$star), inner = ncol(banks$inner))
         calibrated$seed <- seed
         recorded <- ref$analysis$args_call_all

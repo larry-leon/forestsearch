@@ -4,7 +4,7 @@
 \alias{mr_exp_forestsearch_ci}
 \alias{mr_exp_application_precision}
 \alias{mr_exp_assess_interval}
-\title{Experimental calibrated inference for native DINA and GRF analyses}
+\title{Experimental calibrated inference for forest search, DINA and GRF}
 \usage{
 mr_exp_forestsearch_ci(df.analysis, ..., mr_inference_args = list(),
   calibration = list(), parallel_args = NULL)
@@ -16,17 +16,20 @@ mr_exp_assess_interval(chains, requested_interval = "lower", final_intervals = N
 }
 \arguments{
 \item{df.analysis}{A data frame for \code{\link[=forestsearch]{forestsearch()}} or an existing compatible
-\code{forestsearch} fit. For a previously calibrated result, pass its \code{analysis}.}
+DINA or GRF \code{forestsearch} fit. For a previously calibrated DINA or GRF
+result, pass its \code{analysis}. Forest-search calibration requires new data.}
 
 \item{...}{Named native \code{forestsearch()} options for a new data analysis,
-including \code{subgroup_method = "dina"} or \code{"grf"}. A saved fit fixes them.}
+including \code{subgroup_method = "consistency"} with \code{sg_focus = "maxeffCons"},
+\code{subgroup_method = "dina"}, or \code{subgroup_method = "grf"}.
+A saved fit fixes these options.}
 
 \item{mr_inference_args}{Native MR controls. When the saved fit already has
 MR, leave this empty. On an eligible fit lacking MR, a nonempty list
 explicitly requests its addition. New data calls default to Gaussian
 multipliers and include the induced complement.}
 
-\item{calibration}{Named controls: \code{outer_draws}, \code{inner_draws} (both default
+\item{calibration}{Controls include \code{outer_draws}, \code{inner_draws} (both default
 to 500), \code{seed} (default 1), and optionally \code{keep_winners}, \code{observed_bank},
 \code{star} or \code{inner}. Banks are subject-by-draw matrices of Gaussian
 multipliers in native subject order. A supplied observed bank for a
@@ -77,15 +80,22 @@ for the chosen request. Ratios use the log working scale in the numerical
 records. \code{\link[=mr_exp_summary]{mr_exp_summary()}} presents saved estimates and bounds.
 }
 \description{
-Analyze trial data with the native DINA or GRF identifier, calibrate an
-existing native fit, measure numerical precision with independent complete
-bank chains, or reassess saved chains. Inference keeps the fitted learner
-and realized candidate family fixed and replays clinical selection within
-that family.
+Analyze new trial data with forest search, DINA or GRF. A compatible saved
+DINA or GRF fit also supports fixed-draw calibration and a separate
+numerical precision workflow. Inference keeps the fitted identifier and
+realized candidate family fixed and replays selection within that family.
 }
 \details{
 The calibration entry point retains the observed native MR fit and evaluates
-both calibrated methods within its realized family. Effect-ranked DINA and
+both calibrated methods within its realized family. For forest search,
+supply new Cox HR data, \code{subgroup_method = "consistency"},
+\code{sg_focus = "maxeffCons"} and \code{consistency_method = "resample"}. Use
+Gaussian MR with \code{ci_method = "ij"}, \code{ij_residual = "two_term"} and
+\code{include_complement = TRUE}. Each calibration draw applies the native effect
+and consistency thresholds in the original candidate order. The native
+observed result supplies the MR and MR-IJ normal estimates and limits.
+
+Effect-ranked DINA and
 effect-ranked GRF frontier analyses with verified Gaussian native replay
 support calibrated ordinary and calibrated IJ, subject to target-specific
 available roots and scales. Deferred adapter configurations return their
@@ -98,11 +108,11 @@ fit supplies its original observed result. Set the parent and shared inner
 counts with \code{calibration$outer_draws} and \code{calibration$inner_draws}.
 Workers return indexed parent calculations. The coordinator computes each
 target's signed type-1 quantiles from its complete set of usable roots.
-For the GBSG forest-search maxeffCons application, use the checkout adapter
-\code{forest_mr_fixed_ci()} in the application's \code{forest_v02/forest_parallel.R}.
-This package entry point accepts the native DINA and GRF identifiers.
+With parallel calibration, the \code{parallel_dispatch} attribute of
+\code{result$calibration$states} records the initialized pool size and the
+worker PID for each parent in order.
 
-The precision entry point explicitly refreshes observed MR and IJ for each
+For DINA and GRF, the precision entry point refreshes observed MR and IJ for each
 observed bank, with independent parent and shared-inner substreams. The
 observed/parent/inner ladder is 2000/500/500, 5000/1000/5000 and
 10000/4000/10000. Eight diagnostic chains measure the SD of one endpoint
@@ -113,6 +123,20 @@ the reported result. These are empirical numerical precision criteria.
 }
 \examples{
 \dontrun{
+# Single fixed-draw forest analysis from new Cox data.
+forest <- mr_exp_forestsearch_ci(survival::gbsg,
+  outcome.name = "rfstime", event.name = "status", treat.name = "hormon",
+  id.name = "pid", confounders.name = c("er", "size"),
+  subgroup_method = "consistency", sg_focus = "maxeffCons",
+  consistency_method = "resample", hr.threshold = 1, hr.consistency = 1,
+  pconsistency.threshold = 0.90, conf_force = "er <= 0",
+  mr_inference_args = list(draws = 5000L, seed = 8316951L,
+    multiplier = "gaussian", ci_method = "ij", ij_residual = "two_term",
+    include_complement = TRUE),
+  calibration = list(outer_draws = 1000L, inner_draws = 500L, seed = 8316951L),
+  parallel_args = list(plan = "multisession", workers = 2L, show_message = FALSE))
+mr_exp_summary(forest)
+
 fit <- readRDS("native-dina-fit.rds")
 calibrated <- mr_exp_forestsearch_ci(fit, calibration = list(seed = 1L))
 mr_exp_summary(calibrated)

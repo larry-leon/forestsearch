@@ -1,3 +1,6 @@
+#' @useDynLib forestsearch, .registration = TRUE, .fixes = "C_"
+NULL
+
 # A sourceCpp function contains a native address that is valid only in the
 # process that loaded its library. Keep these functions private to each R
 # session. The experimental forest adapter sends only the generated loader's
