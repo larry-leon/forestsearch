@@ -1,0 +1,2340 @@
+---
+title: "Inference after selecting among overlapping clinical subgroups"
+subtitle: "Maximal effects, screening and calibrated multiplier inference"
+author:
+  - "Larry F. León"
+  - "Keaven M. Anderson"
+date: ""
+lang: en
+documentclass: article
+papersize: a4
+fontsize: 11pt
+geometry: margin=25mm
+linestretch: 1.15
+bibliography: references.bib
+csl: biostatistics.csl
+link-citations: true
+format:
+  pdf:
+    pdf-engine: xelatex
+    number-sections: true
+    toc: false
+    colorlinks: false
+    keep-tex: false
+execute:
+  enabled: false
+header-includes:
+  - \usepackage{amsmath,amssymb,booktabs,longtable,array,microtype,float,needspace,fancyhdr}
+  - \setlength{\emergencystretch}{2em}
+  - \widowpenalty=10000
+  - \clubpenalty=10000
+  - \AtBeginDocument{\renewcommand{\boldsymbol}[1]{\symbfit{#1}}}
+  - \pagestyle{fancy}
+  - \fancyhf{}
+  - \fancyhead[L]{\small Inference after subgroup selection}
+  - \fancyfoot[C]{\thepage}
+  - \renewcommand{\headrulewidth}{0pt}
+  - \setlength{\headheight}{14pt}
+---
+
+<!-- Version v15: Section 2 reports the observed HC3 variance comparison for the first subgroup coefficient. -->
+
+<!-- Version v11 integrates the clinical application and conditional learner benchmarks. -->
+
+<!-- Version v10: primary coverage emphasis is the selected-subgroup lower bound and complement upper bound in the harm-directed survival analyses. v09 and all numerical results are preserved; the full interval comparison remains in the supplement. -->
+
+<!-- Author review before submission. Confirm affiliations and correspondence, funding, acknowledgements, competing interests, AI-use disclosure, and the reproducibility release. -->
+
+\thispagestyle{fancy}
+\begin{center}
+\small
+Biostatistics and Research Decision Sciences, Merck \& Co., Inc.,\\
+Rahway, NJ, USA\\[3pt]
+Correspondence: Larry F. León, \href{mailto:larry.leon2@Merck.com}{larry.leon2@Merck.com}
+\end{center}
+
+# Summary {.unnumbered}
+
+When a randomized trial selects a subgroup and estimates its treatment effect from the same subjects, the estimate can exaggerate the effect that motivated selection. We study the working-model coefficient in the selected subgroup and the corresponding coefficient among subjects outside it. For two overlapping subgroups of unequal size, a Gaussian ordinary least-squares example gives the exact bias of maximal-effect selection and the residual biases after multiplier resampling (MR) and the bootstrap adjustment of Guo and He. We then study maximal-effect selection after effect and consistency screening. A six-candidate survival example and a larger GBSG-based simulation separate subgroup identification from inference for its treatment log hazard ratio. For Cox and generalized linear models, MR repeats screening and selection using shared subject-level influence perturbations. Two calibrated intervals use the same two-term adjustment and estimate quantiles of the studentized adjusted error, using either the infinitesimal-jackknife (IJ) scale or the ordinary robust standard error. Under stable selection, the IJ scale approaches twice the ordinary standard error; calibration recovers ordinary Gaussian endpoints to first order. In the GBSG-based simulation, MR substantially reduced bias. Lower-bound coverage for selected subgroups and upper-bound coverage for complements were closer to nominal with ordinary-SE calibration than with IJ calibration, although some undercoverage remained.
+
+\noindent\emph{Keywords:} Bias correction; Clinical trials; Confidence intervals; Infinitesimal jackknife; Multiplier resampling; Subgroup identification.
+
+\clearpage
+
+# Introduction {#sec-introduction}
+
+Randomized trials are usually designed to evaluate an overall treatment effect,
+yet subgroup questions often guide their clinical interpretation. Is there an
+identifiable group of subjects for whom treatment is harmful, or a group that
+benefits when the overall effect is small? When the same trial is used to
+identify a subgroup and estimate its treatment effect, selection can exaggerate
+the effect in the direction favored by the search and invalidate conventional
+confidence intervals [@leon2024; @andrewskitagawamccloskey2024]. Inference must therefore account for subgroup selection.
+
+Our target is the treatment coefficient from the primary analysis in the selected subgroup: a Cox coefficient for time-to-event outcomes or a generalized linear model (GLM) coefficient for other outcomes. Let $\beta_g$ denote the population coefficient under the specified within-subgroup working model. The target $\beta_{\widehat H}$ is the selected subgroup's own coefficient, even if another candidate has a larger population effect. We also address $\beta_{\widehat H^c}$, the coefficient in its complement. Each example specifies the population or fixed-design distribution defining these coefficients. A Cox working-model coefficient need not average stratum-specific log hazard ratios. For harm-directed survival analyses, we emphasize lower bounds for the selected subgroup and upper bounds for its complement. These bound the harmful effect from below in the selected group and from above in the remaining subjects.
+
+We define interpretable candidates by baseline-covariate conditions and their simple combinations, using a prespecified grid of $J$ interior quantiles for cutpoints.
+An *identifier* maps the trial data to one candidate or to no subgroup. Within this family, the maximal-effect identifier selects the candidate with
+the largest estimated treatment effect. Forest search additionally considers
+effect and consistency requirements [@leon2024]; the maximal-effect-with-screening
+rule selects the largest estimated effect among qualifying candidates and may
+identify no subgroup. We examine both rules. Bias and coverage average over the
+identity of the selected subgroup and, for screened identifiers, condition on a
+subgroup being identified. Interval coverage additionally conditions on availability of that interval, as defined in Section 4.
+
+For maximal-effect selection, we compare MR with the bootstrap adjustment of @guohe2021 (GH). The two-candidate Gaussian model isolates the effect of a true tie and permits direct comparison of residual bias and confidence bounds. With screening, MR repeats qualification and ranking over all eligible candidates, including those that failed the observed criteria. Extensions to learned identifiers require a joint approximation that includes discovery and clinical estimation, or a justification for treating discovery as fixed. Adapting GH to other identifiers is outside this study.
+
+We compare three intervals centered at the same two-term MR-adjusted estimate. The interval using the infinitesimal jackknife (IJ) scale and standard normal critical values is denoted *MR-IJ normal*. Calibration of the studentized adjusted error gives *MR-IJ calibrated* with the IJ scale and *MR-SE calibrated* with the ordinary robust coefficient standard error. A fixed-design Cox example compares a Gaussian reference with inference from simulated trials analyzed by Cox regression. Section 5 compares these intervals in the GBSG-based simulation and illustrates them in the breast cancer cohort from which the simulation takes its clinical setting. Alternative identifiers and interval constructions are treated in a companion paper under review.
+
+# Two-candidate OLS with maximal-effect selection {#sec-two-candidate}
+
+We observe a response $Y_i$, randomized treatment $A_i\in\{0,1\}$, and baseline covariates $X_i$ for each of $n$ subjects. Candidate subgroups form a finite family $\mathcal F$ defined by baseline covariates. Membership and any empirical cut locations are held fixed throughout resampling ([Section S1.1](#sec-supp-family)). Here $X_{i1}$ indicates biomarker positivity and $X_{i2}$ indicates age at most 65. We condition on the baseline strata and on balanced treatment allocation within each stratum.
+
+We assume the saturated regression model
+$Y_i=\alpha(X_i)+A_i\gamma(X_i)+\varepsilon_i,$ where
+$\alpha(x)=\alpha_0+\alpha_1x_1+\alpha_2x_2+\alpha_{12}x_1x_2$,
+$\gamma(x)=\gamma_0+\gamma_1x_1+\gamma_2x_2+\gamma_{12}x_1x_2$,
+and the errors $\varepsilon_i$ are independent $N(0,\sigma^2)$
+variables. In stratum $x=(x_1,x_2)^\top$, $\alpha(x)$ is the control-group mean and $\gamma(x)$ the treatment contrast. Larger contrasts represent greater benefit.
+
+Here $\mathcal F=\{g_1,g_2\}$, with $g_1=\{X_1=1\}$ and $g_2=\{X_2=1\}$. Let $n_g$ denote the number of subjects in $g$, write $n_j=n_{g_j}$, and let $n_{12}$ be the size of $g_1\cap g_2$.
+
+Within each subgroup, $\hat\beta_g$ is the ordinary least-squares
+coefficient from regressing $Y$ on an intercept and $A$. Under the
+specified balance, its target and error are
+$$
+\beta_g=\frac{1}{n_g}\sum_{i:X_i\in g}\gamma(X_i),\qquad
+\hat\beta_g-\beta_g
+=\frac{2}{n_g}\sum_{i=1}^n1\{X_i\in g\}(2A_i-1)\varepsilon_i.
+\tag{2.1}
+$$
+The coefficient therefore averages potentially heterogeneous treatment
+effects within $g$. The theoretical Gaussian reference uses known $\sigma^2$. The OLS estimates
+$\hat\beta=(\hat\beta_{g_1},\hat\beta_{g_2})^\top$ are normal with mean
+$\beta=(\beta_{g_1},\beta_{g_2})^\top$ and (assumed) positive-definite covariance
+$V=(v_{jl})$, with elements $v_{jj}=\frac{4\sigma^2}{n_j},$ and $v_{12}=\frac{4\sigma^2n_{12}}{n_1n_2}.$
+
+The maximal-effect identifier selects $\hat H=\arg\max_{g\in\mathcal F}\hat\beta_g$ and reports inference for $\beta_{\hat H}$, the true effect in the selected subgroup. 
+The target generally differs from $\max_{g\in\mathcal F}\beta_g$. Selection can bias the estimate even at a population tie. 
+
+Define the contrast standard error $\tau$ and standardized difference
+$k$ by $\tau^2=v_{11}+v_{22}-2v_{12},$ $k=\frac{\beta_{g_1}-\beta_{g_2}}{\tau},$ 
+and $\hat k=\frac{\hat\beta_{g_1}-\hat\beta_{g_2}}{\tau}.$ Then $\hat k\sim N(k,1)$. The true gap $k$ favors $g_1$ when positive and $g_2$ when negative; $k=0$ is a tie. Shared subjects induce covariance between the estimates. Under the known-variance model, $s_{g_j}=\sqrt{v_{jj}}$ is fixed. 
+
+The true gap determines the repeated-trial selection probability, $\Pr(\hat H=g_1)=\Phi(k)$, where $\Phi$ is the standard normal distribution function. At a true tie, each candidate is selected with probability one half, regardless of differences in subgroup size or estimator variance. The maximal-effect rule therefore gives no preference to the larger subgroup, which would extend treatment to more subjects at the same average benefit. We first examine inference after selection by this maximal-effect rule, comparing our multiplier-resampling (MR) procedure with the bootstrap approach of @guohe2021 (GH).
+
+[Section 4](#sec-cox-glm) gives the joint influence representation and IJ construction for Cox and GLM coefficients [@giordano2019; @efron2014].
+
+## MR and GH adjustments
+
+Let $\xi_1,\ldots,\xi_n$ be independent standard normal variables,
+independent of the data. Gaussian multiplier resampling perturbs the
+subgroup estimates by $D^*=(D_{g_1}^*,D_{g_2}^*)^\top$, where
+$$
+D_g^*=\sum_{i=1}^n\xi_i\,d_{g,i},
+\tag{2.2}
+$$
+Here $d_{g,i}$ is subject $i$'s estimated contribution on the coefficient scale, including its sample-size normalization and any centering required by the sampling design; it is zero outside $g$. These contributions become the subgroup columns of the joint matrix $\Psi$ in Section 4.
+The same $\xi_i$ is used for a subject in both candidates.
+Writing $d_i=(d_{g_1,i},d_{g_2,i})^\top$,
+equation (2.2) gives
+$$
+D^*\mid\mathrm{data}\sim N_2(0,\widehat V),\qquad
+\widehat V=\sum_{i=1}^nd_id_i^\top,
+\tag{2.3}
+$$
+exactly, because (2.2) is linear in Gaussian multipliers. This conditional law also holds for Cox and GLM influence contributions, without Gaussian outcomes. Write $E_*$ and $\operatorname{Cov}_*$ for conditional moments over the multipliers.
+
+For the known-variance OLS model, (2.1) supplies a concrete Gaussian
+reference construction. Replace each $\varepsilon_i/\sigma$ by $\xi_i$,
+using the same multiplier for a subject in both candidates, to obtain
+$$
+D_g^*=\frac{2\sigma}{n_g}
+\sum_{i=1}^n1\{X_i\in g\}(2A_i-1)\xi_i.
+\tag{2.4}
+$$
+Conditional on the design, (2.4) has law $N_2(0,V)$, matching $\hat\beta-\beta$. It uses the known design and $\sigma$; the estimated contributions in (2.2) generally yield $\widehat V\ne V$. The ideal OLS reference uses (2.4). The subject-level OLS trials use (2.2) with contributions estimated separately in each trial, and [Section 4](#sec-cox-glm) treats estimated contributions for Cox and GLM coefficients.
+Alternative multiplier distributions are considered in
+[Supplementary Section S4](#sec-supp-multipliers).
+
+Let $\hat H^*=\arg\max_g(\hat\beta_g+D_g^*)$.
+
+The two-term multiplier-resampling (MR) adjustment is
+$$
+b_{\rm MR}(\hat\beta)=E_*\{D_{\hat H^*}^*+D_{\hat H}^*\},\qquad
+\tilde\beta_{\hat H}^{\rm MR}=\hat\beta_{\hat H}-b_{\rm MR}(\hat\beta).
+\tag{2.5}
+$$
+This retains the two-term structure of @leon2024. The terms concern the reselected and observed subgroups, respectively. Although the second has conditional mean zero, it contributes to the IJ scale. We call exact conditional moments and quantiles *ideal*; finite multiplier calculations approximate them.
+
+For a Gaussian specialization of the adjustment of @guohe2021 (GH),
+let $\lambda=n^{r-1/2}$, with fixed $0<r<1/2$. Under the known-covariance
+Gaussian model, generating $\hat\beta^*=\hat\beta+D^*$ is a parametric
+bootstrap for the joint estimator vector. GH adds
+$(1-\lambda)(\hat\beta_{\hat H}-\hat\beta_g)$ to each resampled
+estimate, maximizes, and subtracts $\hat\beta_{\hat H}$, giving the
+unscaled modified bootstrap root
+$$
+\max_{g\in\{g_1,g_2\}}
+\{D_g^*-\lambda(\hat\beta_{\hat H}-\hat\beta_g)\}.
+\tag{2.6}
+$$
+Its conditional mean is $b_{\rm GH}(\hat\beta)$, and
+$\tilde\beta_{\hat H}^{\rm GH}=\hat\beta_{\hat H}-b_{\rm GH}(\hat\beta)$.
+The factor $\lambda$ shrinks the observed difference in the resampling root.
+GH consider both the largest true effect and the effect in the empirically selected subgroup. Here coverage is scored against $\beta_{\hat H}$. @guohe2021 also allow empirical
+resampling of subjects and other bootstrap schemes satisfying joint
+bootstrap consistency.
+
+Let $\phi$ and $\Phi$ denote the standard normal density and distribution
+function, and define
+$$
+h(x)=\phi(x)-x\Phi(-x)=E(U-x)_+,\qquad U\sim N(0,1),
+\tag{2.7}
+$$
+where $(u)_+=\max(u,0)$. The conditional adjustments have the closed
+forms
+$$
+b_{\rm MR}(\hat\beta)=\tau\phi(\hat k),\qquad
+b_{\rm GH}(\hat\beta)=\tau h(\lambda|\hat k|).
+\tag{2.8}
+$$
+These formulas use Gaussian perturbations with covariance $V$.
+With estimated Gaussian perturbations, they hold conditionally after
+replacing $\tau$ by
+$\hat\tau=\sqrt{\hat v_{11}+\hat v_{22}-2\hat v_{12}}$ and $\hat k$
+by $(\hat\beta_{g_1}-\hat\beta_{g_2})/\hat\tau$, where
+$\widehat V=(\hat v_{jl})$ is positive definite.
+
+Under the reference model, both are positive and equal
+$\tau\phi(0)$ at an observed tie. MR declines
+with the full observed gap, whereas GH declines with the shrunken gap
+$\lambda|\hat k|$. Equation (2.8) is a Gaussian specialization of the GH
+bootstrap adjustment; it is not an identity for an arbitrary
+nonparametric bootstrap distribution.
+
+## Selection probabilities and residual bias {#sec-selection-bias}
+
+Define the naive (unadjusted) selection bias
+$B_0(k)=E(\hat\beta_{\hat H}-\beta_{\hat H})$, the mean adjustment
+$\bar b_m(k)=E\{b_m(\hat\beta)\}$, and the residual bias
+$R_m(k)=B_0(k)-\bar b_m(k)$ for $m\in\{\mathrm{MR},\mathrm{GH}\}$.
+These expectations average the error against each trial's selected target. With two candidates and no screen, every trial identifies a subgroup.
+
+*Lemma 1.* Under the OLS model, with Gaussian perturbations using the
+known covariance $V$ and
+$\omega=\sqrt{1+\lambda^2}$, the selection probabilities are 
+$P(\hat H=g_1)=\Phi(k)$ and $P(\hat H=g_2)=\Phi(-k)$. The selection bias is $B_0(k)=\tau\phi(k)$, and the mean adjustments are
+$$
+\bar b_{\rm MR}(k)=\tau\phi(k/\sqrt2)/\sqrt2,\qquad
+\bar b_{\rm GH}(k)=\tau\{\omega h(\lambda|k|/\omega)-\lambda h(|k|)\}.
+$$
+The bias functions are even in $k$, including when subgroup sizes and
+variances differ. These expectation identities are exact under the stated
+Gaussian model with fixed $V$. If $\hat\tau/\tau\to_p1$, estimating covariance
+changes either conditional Gaussian adjustment by $o_p(\tau)$. The expectation
+identities then hold up to $o(\tau)$ under the moment conditions in
+[Supplementary Section S5.1](#sec-supp-sampling-scope). Extension to regular Cox
+and GLM estimators additionally requires the joint Gaussian approximation
+described there. A proof is given at the start of [Section S2](#sec-supp-gaussian).
+
+At a true tie, MR removes the fraction $1/\sqrt2$ of the selection bias,
+leaving $\tau\phi(0)(1-1/\sqrt2)$. The same fraction holds for any finite unscreened Gaussian family with equal effects and matched sampling and perturbation covariances ([Section S2](#sec-supp-gaussian)). GH removes the fraction
+$\sqrt{1+\lambda^2}-\lambda$, which approaches one as $\lambda\to0$.
+Away from a tie,
+$$
+R_{\rm MR}(k)
+=\tau\{\phi(k)-\phi(k/\sqrt2)/\sqrt2\}.
+\tag{2.9}
+$$
+This bias is positive for $|k|<\sqrt{2\log2}$ and negative for larger
+$|k|$, with minimum $-\tau\phi(0)/8$ at $|k|=\sqrt{6\log2}$.
+GH can continue to subtract an appreciable adjustment after the original
+selection bias has become small, producing a larger negative residual
+bias.
+
+The MR adjustment is the plug-in value $B_0(\hat k)$. Along local
+sequences with fixed $k$, the unit variance of $\hat k-k$ persists and
+its mean adjustment is the Gaussian convolution of $B_0$. This differs
+from a fixed nonzero effect difference as stratum sizes increase
+proportionally: then $|k|\to\infty$ and both adjustments become negligible
+relative to $\tau$.
+
+Neither adjustment is unbiased at every gap. More generally, for fixed
+positive-definite $V$, no integrable statistic $\delta(\hat\beta)$
+satisfies
+$E_\beta\{\delta(\hat\beta)-\beta_{\hat H}\}=0$ for every
+$\beta\in\mathbb R^2$ ([Supplementary Section S2.4](#sec-supp-unbiased)). This is the Gaussian selected-mean
+problem considered by @putterrubinstein1968 and @dahiya1974.
+
+## Moderate sample size illustration
+
+Consider $n=400$ subjects, with stratum sizes $(20,40,80,260)$ for
+$(X_{i1},X_{i2})=(1,1),\allowbreak(1,0),\allowbreak(0,1),\allowbreak(0,0)$, respectively. Set
+$\alpha(x)=0$, $\sigma=10$, and
+$\gamma(x)=1+x_1+2x_2+4x_1x_2$, giving stratum effects $(8,2,3,1)$.
+The candidate sizes are $n_1=60$ and $n_2=100$, with 20 subjects in
+their overlap. Both subgroup-average effects equal 4, whereas the
+overall average effect is $37/20$ (about 1.9). Their covariance is
+$V=\begin{pmatrix}20/3&4/3\\4/3&4\end{pmatrix},\qquad \tau=\sqrt8.$
+To vary the gap, increase the effect in stratum $(1,0)$ by
+$1.5\tau\max(k,0)$ and in stratum $(0,1)$ by
+$1.25\tau\max(-k,0)$. This gives
+$\beta_{g_1}=4+\tau\max(k,0)$ and
+$\beta_{g_2}=4+\tau\max(-k,0)$ while preserving subgroup sizes,
+overlap, and covariance. For GH, fix $r=1/12$, so $\lambda\simeq0.0824$. Guo and He also propose cross-validation to choose $r$. Our fixed-$r$ Gaussian comparison examines local standardized gaps; it does not assess their pointwise asymptotic guarantee.
+
+For $k=-1,0,+1$, the probabilities of selecting $g_2$ are 84.1%, 50.0%, and 15.9%. In 20,000 fresh subject-level trials per gap the corresponding frequencies were 84.1%, 50.2%, and 16.3%. At the tie, selecting $g_2$ would retain 100 subjects with average benefit 4, compared with 60 subjects at the same average benefit in $g_1$. Maximal-effect selection gives an expected selected size of 80 subjects.
+
+For the known-covariance two-candidate calculation, the two-term IJ scale is
+$$
+s_{\mathrm{IJ}}
+=\left\|\operatorname{Cov}_*\!\left(
+\xi,D^*_{\hat H^*}+D^*_{\hat H}\right)\right\|_2,
+\qquad \xi=(\xi_1,\ldots,\xi_n)^\top.
+\tag{2.10}
+$$
+This conditional resampling scale need not equal the MR estimator's sampling standard deviation. Section 4 extends it to screening and complements.
+
+For the lower bounds, write $z_p=\Phi^{-1}(p)$ and let $c_{0.95}$ be the 0.95 quantile of $\max_{g\in\mathcal F} D_g^*/s_g$. The unadjusted and simultaneous lower bounds subtract $z_{0.95}s_{\hat H}$ and $c_{0.95}s_{\hat H}$ from $\hat\beta_{\hat H}$, respectively. The MR-IJ normal and MR-simultaneous bounds subtract $z_{0.95}s_{\mathrm{IJ}}$ and $c_{0.95}s_{\hat H}$ from $\tilde\beta^{\rm MR}_{\hat H}$. The GH bound subtracts the conditional 0.95 quantile of (2.6) from $\hat\beta_{\hat H}$. The calibrated bounds use the same MR estimate and the conditional 0.95 quantile for the corresponding studentization ([Section 4](#sec-cox-glm)). In the Gaussian benchmark the ordinary scale is $\sqrt{v_{gg}}$. For each simulated trial, we fit separate regressions on an intercept and treatment in the two observed subgroups. For each fit, the treatment component of the usual case-weight contribution uses the observed residual divided by $1-h_i$, where $h_i$ is the fitted leverage (HC3). Padding the two columns with zeros for nonmembers gives the subject-aligned joint covariance in (2.3). Thus neither estimation nor calibration requires the generating variance or subgroup effects. Table 1 compares the ideal reference with 20,000 trials per gap analyzed this way. Both MR terms and the centered IJ use 5,000 observed Gaussian draws. The two calibrations share 1,000 first-level draws and an independent bank of 5,000 inner draws. GH uses the empirical mean and 0.95 quantile of (2.6) from the observed bank. [Section S2.6](#sec-supp-two-candidate-numerics) gives the calibrated Gaussian integrals and additional lower-bound comparisons.
+
+\begin{table}[H]
+\centering
+\small
+\begin{minipage}{\linewidth}
+\emph{Table 1. Two-candidate OLS. Ideal Gaussian reference / fresh subject-level simulation.}\par\smallskip
+\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrr@{}}
+\toprule
+ & $k=-1$ & $k=0$ & $k=+1$ \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Selection probability (\%)}} \\
+$g_1$: Biomarker positive ($n=60$) & 15.9 / 15.9 & 50.0 / 49.8 & 84.1 / 83.7 \\
+$g_2$: Age $\le65$ ($n=100$) & 84.1 / 84.1 & 50.0 / 50.2 & 15.9 / 16.3 \\
+No subgroup & 0.0 / 0.0 & 0.0 / 0.0 & 0.0 / 0.0 \\
+Mean selected size & 93.7 / 93.6 & 80.0 / 80.1 & 66.3 / 66.5 \\
+\addlinespace
+\multicolumn{4}{@{}l}{\emph{Bias}} \\
+Unadjusted & 0.68 / 0.68 & 1.1 / 1.1 & 0.68 / 0.68 \\
+MR & 0.063 / 0.027 & 0.33 / 0.31 & 0.063 / 0.039 \\
+GH & -0.32 / -0.35 & 0.089 / 0.067 & -0.32 / -0.34 \\
+\addlinespace
+\multicolumn{4}{@{}l}{\emph{Lower-bound coverage (\%)}} \\
+Unadjusted & 91.3 / 91.5 & 90.8 / 90.9 & 92.6 / 92.8 \\
+GH & 95.1 / 95.4 & 94.4 / 94.7 & 94.8 / 95.2 \\
+MR-IJ normal & 99.9 / 99.9 & 99.9 / 99.8 & 99.9 / 99.9 \\
+MR-SE calibrated & 94.7 / 94.8 & 94.7 / 94.5 & 94.7 / 94.8 \\
+\addlinespace
+\multicolumn{4}{@{}l}{\emph{Mean distance below unadjusted estimate}} \\
+Unadjusted & 3.4 / 3.5 & 3.8 / 3.9 & 4.1 / 4.1 \\
+GH & 4.4 / 4.5 & 4.4 / 4.6 & 4.5 / 4.5 \\
+MR-IJ normal & 6.9 / 7.0 & 7.4 / 7.6 & 7.9 / 8.0 \\
+MR-SE calibrated & 4.2 / 4.3 & 4.7 / 4.8 & 4.8 / 4.9 \\
+\bottomrule
+\end{tabular*}
+\par\smallskip
+\footnotesize Each pair gives the ideal known-covariance reference and the fitted-data simulation, respectively. The reference is a theoretical benchmark computed by deterministic Gaussian integration (Section S2.6). The simulation has 20,000 fresh trials per gap and uses only observed-data fits with HC3 covariance and finite Gaussian multipliers. Its Monte Carlo standard errors are below 0.36 percentage point for selection probabilities, 0.15 subjects for mean size, 0.018 for bias, 0.21 percentage point for coverage and 0.007 for distance. Lower bounds have nominal 95\% coverage for the effect in the selected subgroup. Bias and signed distance $\hat\beta_{\hat H}-L$ are in outcome units.
+\end{minipage}
+\end{table}
+
+In the ideal reference, for GH with $r=1/12$, the absolute residual bias is smaller than for MR at the tie. At $|k|=1$, the true effects differ by 2.8 outcome units. MR retains a small positive bias, whereas GH overadjusts. Their absolute residual biases cross at $|k|\simeq0.744$. Bias is symmetric in $k$, but coverage need not be, because $g_1$ is less precisely estimated than $g_2$.
+
+For this covariance, the MR-IJ normal lower bound and its two-sided counterpart have coverage of at least 95% at every true gap ([Section S2.5](#sec-supp-two-candidate-ci)). Both calibrated lower bounds have coverage below 95% at the tie in the Gaussian reference: 93.8% for MR-IJ calibrated and 94.7% for MR-SE calibrated. Their mean distances below the unadjusted estimate are 4.5 and 4.7 outcome units, compared with 7.4 for the MR-IJ normal bound. At the tie in the fitted trials, lower-bound coverage was 93.8% for MR-IJ calibrated and 94.5% for MR-SE calibrated. Their signed mean distances were 4.6 and 4.8 outcome units. The practical estimates include fitted-covariance and finite-resampling variation. Every fitted-trial mean distance in Tables 1 and S1 exceeds its reference, by 0.04 to 0.19 outcome units (10 to 57 Monte Carlo standard errors). Across gaps, the mean HC3 variance estimate for $\widehat\beta_{g_1}$ was 6.93–7.20, compared with empirical variances of 6.68–6.75. This variance inflation is consistent with the larger fitted-trial distances.
+
+# Maximal effect with screening {#sec-screened-identifier}
+
+GH shrinks observed gaps in the bootstrap maximum; MR repeats selection, including screening. Eligible candidates that failed the observed effect or consistency criterion may qualify after perturbation, while candidates excluded by fixed baseline restrictions remain excluded. A perturbation may also identify no subgroup. These outcomes affect bias and conditional coverage. The screened examples compare MR with unadjusted and simultaneous benchmarks; extending GH to this identifier is outside our scope.
+
+\Needspace{10\baselineskip}
+
+## Qualification, selection and conditional bias {#sec-conditional-bias}
+
+Within a prespecified family of covariate-defined subgroups, forest search applies the baseline size restriction, then requires an effect estimate of at least $c_{\mathrm{screen}}$ using all subgroup subjects and consistency across subdivisions [@leon2024]. In a random split, both fitted effects must exceed $c_{\mathrm{cons}}$ with probability at least $p^\star\in(0,1)$. The Gaussian reference represents the split estimates by the mirror pair $b_g\pm D_g$, with $D_g\sim N(0,s_g^2)$. Its consistency probability gives the threshold
+$$
+t_g=\max\{c_{\mathrm{screen}},\ c_{\mathrm{cons}}+z_{(1+p^\star)/2}s_g\}.
+$$
+This threshold is exact for the mirror pair. Its use for literal splits requires a joint influence approximation ([Section S1](#sec-supp-screening)). For $\boldsymbol b=(b_g:g\in\mathcal F)$, $\mathcal S(\boldsymbol b)$ selects the largest $b_g$ among candidates satisfying $b_g\ge t_g$, or gives $\varnothing$ if none qualifies. The Cox example takes larger log hazard ratios to indicate greater harm.
+
+For a fixed coefficient vector $\boldsymbol b$ and $D\sim N_{|\mathcal F|}(0,V)$, define
+$p_g(\boldsymbol b)=\Pr\{\mathcal S(\boldsymbol b+D)=g\}$ and
+$q(\boldsymbol b)=\sum_{g\in\mathcal F}p_g(\boldsymbol b)$. In the Gaussian location model the probability of no selection is
+$1-q(\beta)$. Among trials identifying a subgroup, $g$ is selected with
+probability $p_g(\beta)/q(\beta)$, and the mean selected size is
+$\sum_g n_gp_g(\beta)/q(\beta)$.
+
+Recompute the coefficient-based screen and ranking over the same eligible family at $\hat\beta+D^*$, using the shared Gaussian
+perturbations with covariance $V$, to obtain
+$\hat H^*=\mathcal S(\hat\beta+D^*)$. The adjusted estimate is
+$\tilde\beta^{\mathrm{MR}}_{\hat H}=\hat\beta_{\hat H}-b_{\mathrm{MR}}(\hat\beta)$,
+where
+$$
+b_{\mathrm{MR}}(\hat\beta)
+=E_*\!\left\{D^*_{\hat H^*}+D^*_{\hat H}
+                \mid\hat H^*\ne\varnothing\right\}.
+$$
+Both terms use the same successful reselections, so
+$E_*(D^*_{\hat H}\mid\hat H^*\ne\varnothing)$ is generally nonzero.
+
+*Lemma 2.* Fix the candidate family, screening-and-selection map,
+thresholds, and Gaussian covariance $V$. For $q(\beta)>0$, let
+$B_0(\beta)=\frac{1}{q(\beta)}\sum_{g\in\mathcal F}E[D_g\,1\{\mathcal S(\beta+D)=g\}]$
+denote the unadjusted conditional bias. On datasets for which
+$\hat H\ne\varnothing$ and $q(\hat\beta)>0$, the adjustment satisfies
+$$
+b_{\mathrm{MR}}(\hat\beta)
+=B_0(\hat\beta)+E_*\!\left\{D^*_{\hat H}\mid\hat H^*\ne\varnothing\right\}.
+$$
+Its residual bias is
+$R_{\mathrm{MR}}(\beta)=B_0(\beta)-E_\beta\{b_{\mathrm{MR}}(\hat\beta)\mid\hat H\ne\varnothing\}$.
+
+Here $B_0(\hat\beta)$ evaluates Gaussian bias at the estimated coefficients. The additional conditional mean vanishes when a subgroup is always identified. For this fixed coefficient screen it is nonnegative: an unsuccessful reselection requires $D^*_{\hat H}<0$, whereas $E_*D^*_{\hat H}=0$. Its mean over successes is therefore nonnegative. This argument does not determine the sign for the complement or a separate discovery screen. Conditional bias averages each candidate's conditional error with probability $p_g(\beta)/q(\beta)$. The same decomposition over successful perturbations permits singular $V$ and tied population effects. [Proposition S5.1](#sec-supp-general-mr) gives the general identity and [Section S2.2](#sec-supp-ols-coordinates) its four-stratum OLS form.
+
+With estimated covariance and screening thresholds held fixed during Gaussian
+resampling, the conditional adjustment decomposition remains exact when both
+terms are evaluated under that same resampling law. Its repeated-sampling bias
+interpretation is exact under the stated Gaussian model. For regular Cox and
+GLM estimators, the conditions in
+[Supplementary Section S5.1](#sec-supp-sampling-scope) give first-order
+counterparts for selection probabilities and bias. Coverage requires the
+separate conditions in [Section S5.2](#sec-supp-ci-coverage).
+
+## Six-candidate survival example {#sec-six-cox}
+
+Fix the numbers of subjects in the four biomarker-by-age strata at
+$(20,40,80,260)$, in the order (positive, age $\le65$), (positive, age
+$>65$), (negative, age $\le65$), (negative, age $>65$). Exactly half of
+each stratum receives treatment. The minimum size of 60 leaves six eligible
+subgroups. The four marginal subgroups defined by biomarker or age are
+$g_1$ (positive), $g_2$ (age $\le65$), $g_3$ (negative) and $g_4$ (age
+$>65$). The two eligible intersections are $g_5$ (negative, age $\le65$)
+and $g_6$ (negative, age $>65$).
+
+In stratum $j$ and treatment arm $A$, the event and censoring times are
+independent exponentials with rates $0.035\exp(A\delta_j)$ and $0.025$.
+Subjects are independent given the allocation. The target $\beta_g$ is the
+population treatment-only Cox partial-likelihood root under this censoring law.
+Here a positive coefficient indicates a higher event hazard on treatment.
+The three settings have standardized population contrast
+$k=(\beta_{g_1}-\beta_{g_2})/\sqrt{V_{11}+V_{22}-2V_{12}}=-1,0,+1$.
+[Section S5.3](#sec-supp-cox-example) gives the stratum effects and the
+covariance $V$ conditional on the fixed allocation.
+
+Table 2 compares a numerical population Gaussian reference with 10,000 fitted
+Cox trials per setting. Each fitted trial estimated the joint covariance
+from subject-level case influences centered within the eight
+stratum-by-treatment cells. Both calculations use
+$c_{\mathrm{screen}}=c_{\mathrm{cons}}=0$ and $p^\star=0.90$ and select
+the largest coefficient among candidates reaching $z_{0.95}s_g$, with
+$s_g$ from the corresponding covariance. The Gaussian reference evaluates
+ideal conditional moments and calibrated quantiles using numerical
+integration. The fitted trials use finite subject-multiplier samples for
+the three MR procedures. [Section S5.3](#sec-supp-cox-example)
+specifies both calculations.
+
+\begin{table}[H]
+\centering
+\small
+\begin{minipage}{\linewidth}
+\emph{Table 2. Selected subgroup in the six-candidate Cox example.}\par\smallskip
+\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrr@{}}
+\toprule
+ & $k=-1$ & $k=0$ & $k=+1$ \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Selection probability (\%)}} \\
+$g_1$: Biomarker positive ($n=60$) & 12.3 / 13.8 & 27.8 / 27.8 & 69.8 / 69.4 \\
+$g_2$: Age $\le65$ ($n=100$) & 39.6 / 39.8 & 23.1 / 23.1 & 7.3 / 7.3 \\
+$g_5$: Biomarker negative, age $\le65$ ($n=80$) & 41.7 / 40.5 & 10.3 / 11.2 & 6.8 / 7.4 \\
+No identification (\%) & 4.7 / 4.3 & 30.6 / 29.9 & 12.1 / 12.2 \\
+Mean selected size & 89.8 / 89.2 & 103.2 / 102.4 & 75.5 / 75.2 \\
+\addlinespace
+\multicolumn{4}{@{}l}{\emph{Bias}} \\
+Unadjusted & 0.16 / 0.18 & 0.31 / 0.34 & 0.19 / 0.21 \\
+MR & -0.0061 / 0.014 & 0.072 / 0.089 & -0.0016 / 0.014 \\
+\addlinespace
+\multicolumn{4}{@{}l}{\emph{Lower-bound coverage (\%)}} \\
+Unadjusted & 88.6 / 87.4 & 81.1 / 80.4 & 89.1 / 88.2 \\
+MR-IJ normal & 99.8 / 99.8 & 99.7 / 99.7 & 99.8 / 99.8 \\
+MR-SE calibrated & 94.3 / 93.4 & 93.7 / 93.2 & 94.1 / 93.9 \\
+\addlinespace
+\multicolumn{4}{@{}l}{\emph{Mean distance below unadjusted estimate}} \\
+Unadjusted & 0.45 / 0.47 & 0.45 / 0.48 & 0.51 / 0.54 \\
+MR-IJ normal & 0.84 / 0.88 & 0.82 / 0.86 & 0.91 / 0.95 \\
+MR-SE calibrated & 0.64 / 0.67 & 0.73 / 0.76 & 0.73 / 0.76 \\
+\bottomrule
+\end{tabular*}
+\par\smallskip
+\footnotesize Numerical Gaussian reference / Cox simulation (10,000 trials per setting). Selection probabilities use all trials. Other rows condition on identification. All trials identifying a subgroup supplied every interval. Only three candidate identities and three interval procedures are shown; Tables S5--S6 give the complete interval comparison. Bias for $\beta_{\hat H}$ and distance $\hat\beta_{\hat H}-L$ are in log-hazard-ratio units. Lower bounds have nominal 95\% coverage.
+\end{minipage}
+\end{table}
+
+The gap $k$ compares $g_1$ and $g_2$.
+At $k=-1$, the population hazard ratios of $g_2$ and $g_5$ both round to 2.1. The ratio for $g_2$ exceeds that for $g_5$ by 0.023, and each subgroup accounts for about two-fifths of trials. At $k=0$,
+the 60-subject $g_1$ and 100-subject $g_2$ have the same population hazard
+ratio of 1.5. Their different precisions give different qualification
+thresholds, and ranking within the qualifying set determines the winner.
+At $k=+1$, $g_1$ has a population hazard ratio of 2.1 and predominates.
+Nonselection probabilities (Gaussian reference / Cox simulation) were
+4.7% / 4.3%, 30.6% / 29.9% and 12.1% / 12.2%, respectively.
+The Cox analysis identified a subgroup in 9,567, 7,014 and 8,781 trials.
+All six procedures were available in each identified trial for both the selected subgroup and its complement.
+
+MR reduced bias in the Cox simulation at all three gaps. At the tie the residual
+bias was 0.089, compared with 0.072 in the Gaussian reference.
+MR-IJ normal lower bounds covered in 99.8%, 99.7% and 99.8% of identified trials.
+MR-SE calibrated lower bounds lay closer to the unadjusted estimate
+and covered in 93.4%, 93.2% and 93.9%, compared with 94.3%, 93.7%
+and 94.1% in the Gaussian reference.
+
+MR-IJ calibrated lower coverage was 91.6%, 88.2% and 91.4%. On the same
+trials identifying a subgroup, MR-SE calibrated minus MR-IJ calibrated coverage differences were 1.9, 4.9
+and 2.4 percentage points (paired Monte Carlo standard errors 0.15,
+0.26 and 0.16). Simultaneous lower bounds had higher coverage
+than MR-SE calibrated at every gap (96.3%, 94.6% and 96.9%) and smaller
+mean distances below the unadjusted estimate (0.64, 0.65 and 0.73 versus
+0.67, 0.76 and 0.76). Their two-sided intervals were wider at every gap.
+These rates condition on identification. An unconditional simultaneous guarantee
+does not imply nominal coverage among trials identifying a subgroup.
+
+For the complement, MR-SE calibrated upper-bound coverage was 94.6%, 94.0% and 93.6% at $k=-1,0,+1$, respectively. MR-IJ calibrated gave 94.3%, 93.1% and 93.1%, while MR-IJ normal was conservative at 99.8% for all three gaps. \hyperlink{cox-selected-table}{Table S5} and \hyperlink{cox-complement-table}{Table S6} retain the complete interval comparison, including the other one-sided bounds, two-sided coverage, tail errors and endpoint distances.
+
+# General MR inference for Cox and GLM coefficients {#sec-cox-glm}
+
+Let $\mathcal F=\{g_1,\ldots,g_G\}$ be the eligible candidate family. For each candidate, fit the specified working model within $g$ and within $g^c$. Retain separate subgroup and complement blocks,
+$$
+\widehat{\boldsymbol\beta}
+=(\widehat\beta_{g_1},\ldots,\widehat\beta_{g_G})^\top,
+\qquad
+\widehat{\boldsymbol\beta}^{c}
+=(\widehat\beta_{g_1^c},\ldots,\widehat\beta_{g_G^c})^\top,
+\qquad
+\widehat{\boldsymbol\theta}
+=\begin{pmatrix}\widehat{\boldsymbol\beta}\\
+\widehat{\boldsymbol\beta}^{c}\end{pmatrix}.
+\tag{4.1}
+$$
+The population vector $\boldsymbol\theta$ has the same ordering. The identifier $\widehat H=\mathcal S(\widehat{\boldsymbol\beta})$ selects one subgroup using the subgroup coefficients. We report inference for both $\beta_{\widehat H}$ and $\beta_{\widehat H^c}$. If $\widehat H=\varnothing$, its complement is the whole population and receives the ordinary intention-to-treat (ITT) analysis. The MR procedures below apply only when a subgroup is selected. Distinct entries in $\boldsymbol\theta$ may represent the same region, so the full covariance can be singular.
+
+We write the formulas for the selected subgroup. Complement inference substitutes its coefficients and influence contributions at each observed or perturbed selected identity, leaving selection unchanged. Each group has its own adjustment, scales, quantiles and endpoints.
+
+Assume a joint influence expansion
+$$
+\widehat{\boldsymbol\theta}-\boldsymbol\theta
+=n^{-1}\sum_{i=1}^n\boldsymbol\psi_i+o_p(n^{-1/2}).
+\tag{4.2}
+$$
+The $n\times2G$ matrix $\Psi$ contains estimated subject contributions on the coefficient scale: its $i$th row estimates $n^{-1}\boldsymbol\psi_i^\top$, with any design-specific centering and finite-sample correction included. Its subgroup columns correspond to $d_{g,i}$ in (2.2). Align rows by subject across fits and write $\widehat\Omega=\Psi^\top\Psi$ for the full covariance; $\widehat V$ denotes its subgroup block. Cox contributions include fitted risk-set terms [@linwei1989], while GLM contributions follow from the treatment and nuisance estimating equations. For the fixed allocation in Section 3, the columns are centered within each stratum-by-treatment type as specified in [Section S5.3](#sec-supp-cox-example).
+
+## The two-term adjustment and its scales {#sec-joint-resampling}
+
+Given the data, draw independent standard normal subject multipliers $\xi_i^*$ and set
+$$
+D^*=\Psi^\top\xi^*,\qquad
+\widehat{\boldsymbol\theta}^*=\widehat{\boldsymbol\theta}+D^*,
+\qquad \widehat H^*=\mathcal S(\widehat{\boldsymbol\beta}^*),
+\tag{4.3}
+$$
+where $\widehat{\boldsymbol\beta}^*$ is the first block of $\widehat{\boldsymbol\theta}^*$. Write $D_g^*$ and $D_{g^c}^*$ for the perturbations of the subgroup and complement coefficients, and label the corresponding columns of $\Psi$ by $g$ and $g^c$. One multiplier per subject preserves dependence across overlapping fits and between selection and coefficient estimation. Conditional on the data, $D^*\sim N_{2G}(0,\widehat\Omega)$ exactly, including when $\widehat\Omega$ is singular.
+
+Candidate memberships, the specified eligibility decisions, and the fitted influence matrix are held fixed during this calculation. Screening and ranking are recomputed over the entire eligible family, including candidates that failed the observed effect or consistency criterion. For the Gaussian screen of Section 3, fitted standard-error thresholds are also held fixed. [Section S1](#sec-supp-screening) distinguishes this coefficient-based screen from literal split refits and other eligibility rules.
+
+Write $E_{*,s}$ and $\operatorname{Cov}_{*,s}$ for moments conditional on the observed data and successful reselection, $\widehat H^*\ne\varnothing$. The subscript $s$ specifies this conditioning event; it does not require reselection of the observed subgroup. On an observed identification, set $Q^*=D^*_{\widehat H^*}+D^*_{\widehat H}$ and $b=E_{*,s}(Q^*)$. The adjusted estimate and IJ scale are
+$$
+\widetilde\beta^{\mathrm{MR}}_{\widehat H}
+=\widehat\beta_{\widehat H}-b,\qquad
+s_{\mathrm{IJ}}=\big\|\operatorname{Cov}_{*,s}(\xi^*,Q^*)\big\|_2.
+\tag{4.4}
+$$
+Both terms of $Q^*$ use the same perturbation. Conditioning on successful reselection can give $D^*_{\widehat H}$ a nonzero mean. Both covariance arguments are centered under this conditional law [@efron2014; @wagerhastie2014]. The IJ scale need not equal the adjusted estimator's sampling standard deviation. The ordinary scale, $s_{\mathrm{ord}}=\|\Psi_{\cdot\widehat H}\|_2=\sqrt{\widehat V_{\widehat H\widehat H}}$, is the unadjusted coefficient's robust standard error. Both scales depend on the observed data; hats are omitted.
+
+## Calibrated bounds {#sec-calibrated-bounds}
+
+Let $\xi^{**}$ be a standard normal vector independent of the first-level multipliers. At each successful first-level perturbation, repeat (4.4) and the ordinary-scale calculation under this law, with the fitted influence matrix and fixed selection inputs unchanged. Set
+$$
+D^{**}=\Psi^\top\xi^{**},\qquad
+\widehat{\boldsymbol\theta}^{**}
+=\widehat{\boldsymbol\theta}^{*}+D^{**},\qquad
+\widehat H^{**}=\mathcal S(\widehat{\boldsymbol\beta}^{**}),
+\tag{4.5}
+$$
+Write $E_{**,s}$ and $\operatorname{Cov}_{**,s}$ for moments conditional on the data, the first-level perturbation, and $\widehat H^{**}\ne\varnothing$. Set $Q^{**}=D^{**}_{\widehat H^{**}}+D^{**}_{\widehat H^*}$ and $b^*=E_{**,s}(Q^{**})$. The corresponding scales are ${s_{\mathrm{IJ}}^*=\|\operatorname{Cov}_{**,s}(\xi^{**},Q^{**})\|_2}$ and $s_{\mathrm{ord}}^*=\|\Psi_{\cdot\widehat H^*}\|_2$.
+
+The adjusted first-level estimate is $\widetilde\beta^{\mathrm{MR},*}_{\widehat H^*}=\widehat\beta^*_{\widehat H^*}-b^*$. Centering at the observed coefficient $\widehat\beta_{\widehat H^*}$ gives $e^*=\widetilde\beta^{\mathrm{MR},*}_{\widehat H^*}-\widehat\beta_{\widehat H^*}=D^*_{\widehat H^*}-b^*$. The calibration statistic is $T_a^*=e^*/s_a^*$, $a\in\{\mathrm{IJ},\mathrm{ord}\}$.
+If selection changes from $g_1$ to $g_2$, the reference is the observed $\widehat\beta_{g_2}$ for the subgroup and $\widehat\beta_{g_2^c}$ for its complement.
+
+Let $q_{a,p}$ be the conditional $p$-quantile of $T_a^*$ given the data and $\widehat H^*\ne\varnothing$. These ideal quantiles assume positive second-level success probability and positive, finite studentizing scales almost surely on successful first-level perturbations. The nominal $1-\alpha$ lower and upper one-sided bounds are
+$$
+L_{a,1}=\widetilde\beta^{\mathrm{MR}}_{\widehat H}
+-s_aq_{a,1-\alpha},\qquad
+U_{a,1}=\widetilde\beta^{\mathrm{MR}}_{\widehat H}
+-s_aq_{a,\alpha},
+\tag{4.6}
+$$
+and the nominal equal-tailed two-sided interval has endpoints
+$$
+L_{a,2}=\widetilde\beta^{\mathrm{MR}}_{\widehat H}
+-s_aq_{a,1-\alpha/2},\qquad
+U_{a,2}=\widetilde\beta^{\mathrm{MR}}_{\widehat H}
+-s_aq_{a,\alpha/2}.
+\tag{4.7}
+$$
+Each studentizer uses its own signed quantiles. The MR-adjusted estimate and calibration numerator are common to MR-IJ calibrated and MR-SE calibrated.
+
+Monte Carlo evaluation uses three samples at two perturbation levels: one for the observed adjustment and scale, a separate first-level sample for calibration, and a second-level sample shared across calibration perturbations. The first two samples use the same first-level law; the shared second-level sample is independent of the calibration sample.
+
+These quantiles calibrate the fitted resampling distribution. Joint Gaussian approximation of the unadjusted coefficients does not by itself establish nominal repeated-sampling coverage near a tie or screening boundary. We therefore evaluate coverage in the specified Gaussian reference and simulated-trial experiments.
+
+When one subgroup qualifies and is selected with probability tending to one in repeated trials and at both resampling levels, both terms of $Q^*$ approach the same coefficient perturbation. The ratio $s_{\mathrm{IJ}}/s_{\mathrm{ord}}$ then approaches two, while the adjusted estimate has the usual first-order Gaussian error. MR-IJ normal consequently has limiting lower-bound coverage $\Phi(2z_{1-\alpha})$ for a nondegenerate target. With ideal moments and quantiles, $q_{\mathrm{IJ},p}\to z_p/2$ and $q_{\mathrm{ord},p}\to z_p$, so the calibrated procedures recover the ordinary Gaussian endpoints to first order. This limit also requires the numerical errors in the adjustment and scale to be negligible relative to the ordinary standard error and the estimated calibration quantiles to be consistent. Near a tie or screening threshold, the calibration distribution depends on the competing candidates, as illustrated in Tables 1 and S1.
+
+The Gaussian perturbation approximates sampling variation under joint asymptotic linearity, consistent estimation of the scaled full covariance, and the selection-continuity and moment conditions in [Section S5.1](#sec-supp-sampling-scope). Other estimated selection inputs require a joint approximation or a bound showing their contribution negligible on the coefficient-error scale. The observed-data identification probability must remain positive in the limit. [Section S5.2](#sec-supp-ci-coverage) states coverage conditions for MR-IJ normal and distinguishes them from additional requirements for calibrated coverage.
+
+## Identification and interval availability {#sec-availability}
+
+Let $\mathcal E=\{\widehat H\ne\varnothing\}$ denote identification. For each method, define interval availability separately for the selected subgroup and its complement. Let $\mathcal A_L=\{L_1\in\mathbb R\}$, $\mathcal A_U=\{U_1\in\mathbb R\}$ and $\mathcal A_2=\{L_2,U_2\in\mathbb R\}$ denote availability of the lower, upper and two-sided intervals, respectively. Their coverages are evaluated on the corresponding events. For example, two-sided coverage for the selected subgroup is
+$$
+\Pr\{L_2\le\beta_{\widehat H}\le U_2
+\mid\mathcal E\cap\mathcal A_2\}.
+\tag{4.8}
+$$
+This probability averages over the selected identity; it does not condition on a particular subgroup being selected. Complement coverage uses $\beta_{\widehat H^c}$ and the complement's endpoints and availability event. These are marginal intervals for the two coefficients; they do not give a joint coverage guarantee at the stated nominal level or an interval for their difference. Report the common identification probability $\Pr(\mathcal E)$ and the interval-availability probability $\Pr(\mathcal A_2\mid\mathcal E)$ for each method and group. If every identified trial yields the specified interval, availability does not further restrict its coverage denominator.
+
+Finite multiplier calculations use target-specific sets of retained reselections for the adjustment and both covariance centerings, and method-specific sets of finite calibration statistics. Counts at each level are needed to interpret interval availability. The six-candidate Cox comparison uses 5,000 perturbations for the observed adjustment, 1,000 first-level calibration perturbations and a separate shared sample of 5,000 second-level perturbations. Section S5.3 gives the retention rules, Monte Carlo formulas and simultaneous critical values used in the fitted Cox trials.
+
+In the clinical application, forest search, DINA and generalized random forests (GRF) each provide an unadjusted interval, MR-IJ normal, MR-SE calibrated and MR-IJ calibrated for both targets. The installed forest search procedure fits new Cox data and selects the largest effect passing its consistency screen. Unscreened maximal-effect inference is available in the separate fixed-family research implementation. For DINA, MR repeats clinical admission and effect ranking within the candidates that passed discovery in the observed data. For GRF, it does so within the observed frontier after the global discovery gate has passed. A discarded DINA candidate cannot re-enter, and the GRF discovery gate stays fixed. Neither learner applies the forest consistency screen.
+
+[Section S7](#sec-supp-learners) compares MR-SE calibrated lower bounds from fitted learners with continuous-outcome Gaussian benchmarks, which are theoretical benchmarks computed from the generating covariance. At the true tie, selected-subgroup coverage was 94.6% for DINA and 94.4% for GRF, against 94.5% in each reference. The DINA reference models discovery in the sampling experiment. The GRF reference models clinical ranking and its floor only. These comparisons concern one lower bound at a time, including when the target is the complement.
+
+# GBSG-based simulation and data analysis {#sec-gbsg}
+
+## Simulation design
+
+The German Breast Cancer Study Group (GBSG)-based simulation evaluates a larger family of overlapping clinical subgroups. Each trial samples 500 subjects with replacement from a fixed generated population of 100,000 subjects under a GBSG-based accelerated failure-time model. Treatment is randomized, with 250 subjects per arm. The design includes random censoring and up to 24 months of entry, with administrative analysis at month 84. Two generating configurations, h10 and h15, are labelled by nominal hazard ratios 1.0 and 1.5 in a prespecified premenopausal, low-estrogen-receptor region. These labels describe the generating configurations; the evaluation target is the population treatment-only Cox coefficient for the rule actually selected in each trial, or for its induced complement, under the final event and censoring distribution.
+
+The candidate variables are estrogen and progesterone receptor measurements, age, menopausal status, positive node count, tumor size and grade. The search considered both sides of each baseline cut and conjunctions of at most two conditions. For estrogen receptor it used the ten empirical quantiles at $j/11$, $j=1,\ldots,10$. Other continuous variables contributed their mean, median and lower and upper quartiles. The prespecified conditions also included premenopausal status and nonpositive estrogen and progesterone receptor measurements. Section S6.1 gives the cutpoint and membership rules. The eligibility requirements include $n_g>60$ and at least ten observed events in each treatment arm. Memberships and observed event-eligibility decisions are held fixed during the coefficient perturbations. Fixing the observed event-eligibility decisions is an approximation. All eligible candidates remain in the search, including those that fail the observed effect or consistency criterion.
+
+The observed and perturbed searches rank larger log hazard ratios higher and use the strict effect criterion $b_g>\log(0.90)$. With fitted subgroup standard error $s_g$, the candidate passes the consistency screen when $\operatorname{round}(\max\{0,2\Phi[(b_g-\log(0.80))/s_g]-1\},2)\ge 0.90$, using R's rounding convention. Among passing candidates with the same largest estimate, fewer conditions take precedence, followed by the original enumeration order. The observed-fit, first-level calibration and second-level multiplier samples contain 5,000, 1,000 and 5,000 draws, respectively. Cox fits use Efron's convention for tied times. The joint covariance used for inference is estimated from the individual trial; generated-population information is used only to evaluate the reported estimates and intervals.
+
+Each selected rule and its complement were evaluated using their configuration's fixed population of 100,000 subjects and the exact saved clinical cutpoints. We generated 32 independent outcome frames under the trial follow-up law, with 50,000 subjects per treatment arm in each frame. Treatment-only Cox fits pooled the relevant subjects across 8, 16 and 32 frames. Reference precision required an absolute change below 0.005 in log hazard ratio from the preceding refinement and a 95% delete-one-frame jackknife half-width below 0.01, with no fitting warnings. All reported results use the 32-frame references, retaining and flagging any that failed these criteria. Inference for each trial was completed before that trial's rules were evaluated on the population.
+
+## Simulation results
+
+A subgroup was identified in 677 of 1,000 h10 trials and 904 of 1,000 h15 trials. All six procedures supplied lower, upper and two-sided intervals for both targets on every identification. Bias and coverage therefore use denominators of 677 and 904. Trials without an identified subgroup remain in the identification denominator.
+
+MR reduced selected-subgroup bias from 0.807 to 0.268 in h10 and from 0.576 to 0.0882 in h15, in log-hazard-ratio units. The corresponding root mean squared errors decreased from 0.833 to 0.361 and from 0.656 to 0.359. Complement bias decreased from $-0.0888$ to $-0.0144$ and from $-0.0827$ to $-0.0138$ (Table S7). Appreciable positive subgroup bias remained in h10.
+
+Our primary coverage criteria are the selected subgroup's lower bound and its complement's upper bound (Table 3). Unadjusted lower bounds covered the selected-subgroup effect in only 5.3% of h10 and 40.6% of h15 trials; complement upper-bound coverage was also below nominal, at 86.4% and 87.1%.
+
+MR-IJ normal lower-bound coverage was 94.8% in h10 and 97.2% in h15, while complement upper bounds were conservative at 99.3% and 100.0%. Simultaneous lower-bound coverage was 95.4% and 97.9%, with complement upper-bound coverage of 99.1% and 99.9%. MR-simultaneous was conservative in both directions.
+
+MR-SE calibrated improved selected-subgroup lower-bound coverage relative to MR-IJ calibrated, from 87.4% to 92.6% in h10 and from 91.2% to 94.5% in h15. Its complement upper-bound coverage was 94.7% and 93.8%, compared with 94.5% and 93.5% for MR-IJ calibrated. Thus ordinary-SE calibration was closer to nominal in these directions, but h10 subgroup lower-bound coverage remained below 95%. Tables S8 and S9 retain the complete interval results as secondary assessments.
+
+\begin{table}[H]
+\centering
+\begin{minipage}{\linewidth}
+\setstretch{1}
+\fontsize{9}{10.8}\selectfont
+\hypertarget{gbsg-main-table}{}\emph{Table 3. GBSG-based simulation: primary one-sided coverage (\%).}\par\smallskip
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrrr@{}}
+\toprule
+& \multicolumn{2}{c}{h10} & \multicolumn{2}{c}{h15} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Procedure & Subgroup lower & Complement upper & Subgroup lower & Complement upper \\
+\midrule
+Unadjusted & 5.3 (0.9) & 86.4 (1.3) & 40.6 (1.6) & 87.1 (1.1) \\
+Simultaneous & 95.4 (0.8) & 99.1 (0.4) & 97.9 (0.5) & 99.9 (0.1) \\
+MR-simultaneous & 100.0 (0.0) & 99.9 (0.1) & 99.9 (0.1) & 100.0 (0.0) \\
+MR-IJ normal & 94.8 (0.9) & 99.3 (0.3) & 97.2 (0.5) & 100.0 (0.0) \\
+MR-IJ calibrated & 87.4 (1.3) & 94.5 (0.9) & 91.2 (0.9) & 93.5 (0.8) \\
+MR-SE calibrated & 92.6 (1.0) & 94.7 (0.9) & 94.5 (0.8) & 93.8 (0.8) \\
+\bottomrule
+\end{tabular*}
+\par\smallskip\fontsize{8}{9.6}\selectfont Entries are coverage percentages for separate one-sided 95\% bounds, with Monte Carlo SEs in percentage points. Subgroup coverage concerns its lower bound; complement coverage concerns its upper bound. All methods were available in every identified trial: 677 of 1,000 attempts in h10 and 904 of 1,000 in h15. Coverage is conditional on identification and reported separately for each target; no joint coverage claim is implied. All population-reference precision flags are retained. Tables S8 and S9 retain the other one-sided bounds, two-sided coverage, tail errors, widths and signed endpoint distances.
+\end{minipage}
+\end{table}
+
+All population reference coefficients were finite. Precision criteria remained unmet for 195 of 539 distinct h10 subgroup rules, 283 of 498 h15 subgroup rules and 27 of 498 h15 complement rules; none failed for the h10 complement. These flags affected 38.7% of identified h10 subgroup trials and 68.4% of identified h15 subgroup trials. All were retained. Increasing from 16 to 32 population frames changed these primary coverage estimates by at most 0.55 percentage points (0.44 points for calibrated procedures) and mean bias by at most 0.0063 log hazard ratio. These checks support the broad findings but do not bound remaining reference-effect error. Section S6 reports precision details and trial Monte Carlo uncertainty separately.
+
+## GBSG data analysis
+
+The German Breast Cancer Study Group data contain 686 subjects with complete baseline records and 299 recurrence-free survival events [@sauerbrei1999]. We used treatment-only Cox fits with follow-up in months and hormone treatment coded as 1. A hazard ratio (HR) above 1 indicates a higher event hazard with hormone treatment. The analysis treats hormone treatment as randomized, following the assumption used in the reported application. The distributed cohort includes subjects outside the randomized comparison and masks individual randomization status. The fitted HRs therefore describe treatment associations in this cohort.
+
+Each method used age, menopausal status, tumor size, grade 3, positive node count, progesterone receptor (PGR) and estrogen receptor (ER). Forest search considered rules with at most two conditions, a minimum-size setting of 60 and at least ten observed events per treatment arm. Its effect and consistency HR floors were both 1, with a consistency cutoff of 0.90 after rounding to two decimals. During MR the application reconstructs the size-qualified family without imposing the observed event minima or the search cap. In the simulation of Section 5.1, candidates instead retain their observed event eligibility at both perturbation levels. DINA and GRF used their respective discovered families and ranked the qualifying clinical effects as described in Section 4.3.
+
+Forest search selected subjects with $\mathrm{ER}\le 0$ and tumor size $\le 35$ (61 subjects, 34 events). DINA selected grade 3 and $\mathrm{PGR}\le 10$ (89 subjects, 50 events). GRF selected $\mathrm{ER}\le 0$ (82 subjects, 45 events). Each fit used 5,000 observed draws, 1,000 first-level draws and 500 shared inner draws. Table 4 gives all 24 available two-sided intervals. For both targets, usable observed draws numbered 4,970, 4,898 and 5,000 for forest search, DINA and GRF, respectively. The corresponding numbers of usable calibration roots were 989, 978 and 1,000.
+
+\begin{table}[H]
+\centering
+\begin{minipage}{\linewidth}
+\setstretch{1}
+\fontsize{9}{10.8}\selectfont
+\hypertarget{gbsg-application-table}{}\emph{Table 4. Hormone treatment and recurrence-free survival in the GBSG cohort. Point estimates and two-sided 95\% intervals are on the hazard-ratio scale.}\par\smallskip
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{Unadjusted} & \multicolumn{4}{c}{Multiplier resampling} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-7}
+Method & HR & 95\% CI & MR HR & MR-IJ normal & MR-SE calibrated & MR-IJ calibrated \\
+\midrule
+\multicolumn{7}{@{}l}{\emph{Selected subgroup}} \\
+Forest search & 2.5 & [1.2, 5.2] & 1.5 & [0.61, 3.5] & [0.67, 3.1] & [0.74, 3.0] \\
+DINA & 1.6 & [0.88, 2.9] & 1.2 & [0.49, 3.1] & [0.68, 2.5] & [0.75, 3.1] \\
+GRF & 2.0 & [1.0, 3.7] & 1.0 & [0.48, 2.3] & [0.52, 2.3] & [0.57, 2.1] \\
+\addlinespace
+\multicolumn{7}{@{}l}{\emph{Complement of the selected subgroup}} \\
+Forest search & 0.61 & [0.47, 0.79] & 0.64 & [0.39, 1.1] & [0.50, 0.84] & [0.50, 0.85] \\
+DINA & 0.63 & [0.48, 0.82] & 0.64 & [0.38, 1.1] & [0.51, 0.86] & [0.51, 0.87] \\
+GRF & 0.61 & [0.47, 0.80] & 0.66 & [0.39, 1.1] & [0.52, 0.87] & [0.52, 0.88] \\
+\bottomrule
+\end{tabular*}
+\par\smallskip\fontsize{8}{9.6}\selectfont Each row compares hormone treatment with no hormone treatment within the indicated group. All three adjusted intervals use the same MR point estimate within a row. The unadjusted GRF lower endpoint in the selected subgroup is approximately 1.0366 before rounding. Separate one-sided endpoints were unavailable in the application record.
+\end{minipage}
+\end{table}
+
+For forest search the selected-subgroup HR fell from 2.5 to 1.5 after adjustment. All three methods' adjusted selected-subgroup intervals include 1. Each calibrated complement interval lies below 1, while each MR-IJ normal complement interval includes 1. The intervals describe the two groups separately. A test of treatment-effect modification would require an interval or test for the difference between their coefficients.
+
+\clearpage
+
+# Discussion {#sec-discussion}
+
+Selecting between a biomarker-positive subgroup and a larger age-defined subgroup changes the treatment coefficient and the number of subjects to whom it applies. Even at a population tie, selection favors the more extreme estimate. Screening may yield no subgroup. When a subgroup is identified, adjustments and intervals are calculated separately for it and its complement. Identification probability is reported separately.
+
+MR repeats screening and selection, using the joint influence covariance to account for overlapping candidates. GH gap shrinkage and MR reselection yield different residual biases even with two candidates. Bias correction alone does not determine tail behavior, as the stable-selection limit of MR-IJ normal shows. Calibration estimates tail-specific critical values using IJ or ordinary robust studentization.
+
+Learned identifiers such as DINA [@gaohastie2025] and generalized random forests (GRF) [@athey2019] can add outcome-dependent discovery scores or candidate boundaries. Holding a discovered family fixed during resampling does not by itself condition the sampling law on discovery. An extension needs a joint approximation of the relevant discovery and clinical quantities, independent discovery data, or another justification for treating discovery as fixed. Orthogonal scores and cross-fitting address nuisance estimation [@chernozhukov2018]; they do not alone justify inference after subgroup selection. Agreement when discovery screening is nearly inactive does not establish validity when that screening affects selection.
+
+The GBSG-based simulation showed substantial reductions in bias and root mean squared error. For subgroup lower bounds and complement upper bounds, ordinary-SE calibration was closer to nominal than IJ calibration, with some undercoverage, especially for h10 subgroup bounds. MR-IJ normal gave near-nominal or conservative subgroup lower bounds and conservative complement upper bounds. The supplement reports the other interval results. These findings are specific to the studied designs; screening boundaries, finite multiplier calculations and population-reference uncertainty limit generalization.
+
+\clearpage
+
+# Supplementary materials {.unnumbered}
+
+Sections S1 and S2 give the screening rule and the Gaussian calculations for overlapping OLS coefficients. Section S3 gives the six-candidate OLS results. Section S4 considers multiplier distributions. Section S5 gives general moment and coverage results, followed by the Cox reference calculations and tables for the selected subgroup and its complement. Section S6 reports the larger GBSG-based simulation, including population-reference precision and complete interval results. [Section S7](#sec-supp-learners) gives the learner benchmarks and specifies which discovery decisions enter each calculation.
+
+## S1. The screening identifier {.unnumbered #sec-supp-screening}
+
+### S1.1. Candidate definitions and within-subgroup analysis {.unnumbered #sec-supp-family}
+
+The candidate construction follows @leon2024.
+
+For continuous covariate $X_j$, let $\mathcal C_j$ contain the distinct
+candidate cuts: its observed mean and quartiles, or a $J$-cut
+quantile grid at probabilities $\ell/(J+1)$, $\ell=1,\ldots,J$.
+Here $J$ counts requested cuts; $J=10$ permits eleven intervals when all
+cuts are distinct. Tied quantiles can reduce the number of cuts. Clinically
+specified thresholds may be added. Rounding or coarsening is part of the candidate definition.
+
+Each cut provides the conditions $X_j\le c$ and $X_j>c$. The initial list consists of distinct, nonempty regions formed by conjunctions
+of at most $d_{\max}$ conditions. With two continuous covariates and
+$k_j=|\mathcal C_j|$, there are at most $L=2(k_1+k_2)$ elementary
+conditions and at most $L+\binom L2$ candidate definitions when
+$d_{\max}=2$. Four distinct cut locations per covariate give the upper
+bound $16+\binom{16}{2}=136$ before redundant or empty regions and
+eligibility restrictions are removed. This construction includes one-sided
+regions, intersections across covariates, and intervals formed by two
+cuts on one covariate. Binary or categorical covariates contribute
+conditions on their levels. Every retained definition can be evaluated
+directly from a subject's baseline measurements.
+
+Apply the specified minimum size, treatment-arm representation and analysis-eligibility requirements to obtain $\mathcal F$. During coefficient perturbation, hold memberships, empirical cuts and observed eligibility decisions fixed, and recompute effect and consistency screening over all of $\mathcal F$. Excluded candidates cannot re-enter; eligible candidates that failed the observed screen can.
+
+Requirements on event counts and fit success depend on outcomes. Holding them fixed defines the conditional computation but does not itself justify a repeated-sampling approximation for those decisions. Section S5.1 covers coefficient screening; outcome-dependent eligibility, literal split refits and random cuts require the additional approximation or negligibility argument stated there. The OLS illustration conditions on its baseline design and treatment allocation.
+
+Each candidate is evaluated using the intended trial analysis. Thus $\beta_g$
+is the within-subgroup treatment coefficient, estimated by $\hat\beta_g$.
+It is a treatment-arm mean difference in the present OLS example; a Cox or GLM
+analysis uses the corresponding within-subgroup coefficient. A Cox or GLM
+coefficient need not equal an average of covariate-specific coefficients.
+The direction of interest is specified before screening. Larger effects indicate benefit in the OLS example and harm in the Cox example.
+
+### S1.2. Effect and splitting-consistency criteria {.unnumbered}
+
+The effect estimated using all subjects in candidate $g$ must satisfy $\hat\beta_g\ge c_{\mathrm{screen}}$.
+The splitting-consistency criterion examines whether the effect persists across
+random subdivisions of the candidate subgroup. For each split, independently
+assign each subject to either of two subsets with probability $1/2$, and fit
+the same working model in both. Write $\hat\beta_g^{(\ell,1)}$ and
+$\hat\beta_g^{(\ell,2)}$ for the two estimates from split
+$\ell=1,\ldots,B_{\mathrm{split}}$. The estimated consistency rate is
+$$
+\widehat p_{\mathrm{cons},g}
+=\frac{1}{B_{\mathrm{split}}}
+ \sum_{\ell=1}^{B_{\mathrm{split}}}
+ 1\!\left\{\hat\beta_g^{(\ell,1)}>c_{\mathrm{cons}},\;
+           \hat\beta_g^{(\ell,2)}>c_{\mathrm{cons}}\right\}.
+$$
+The candidate passes when the effect requirement and
+$\widehat p_{\mathrm{cons},g}\ge p^\star$ both hold. The thresholds
+$c_{\mathrm{screen}}$ and $c_{\mathrm{cons}}$ are effect sizes; $p^\star$
+is a proportion. Consistency measures sensitivity to data subdivision,
+not post-selection interval coverage. The screening rule must specify how non-estimable split fits are treated.
+
+\Needspace{18\baselineskip}
+*Algorithm S1. Maximal effect with screening.*
+
+| Step | Operation |
+|:-------------------|:--------------------------------------------------------------|
+| 1. Define candidates | Enumerate the covariate-defined family and apply the specified size and analysis-eligibility requirements. |
+| 2. Estimate effects | Fit the intended analysis within each eligible subgroup and obtain $\hat\beta_g$. |
+| 3. Screen | Require the within-subgroup effect threshold and the specified consistency criterion. |
+| 4. Select | Select the largest estimated effect among qualifying candidates. If none qualifies, set $\hat H=\varnothing$; its complement is the whole population. |
+| 5. Report | If a subgroup is selected, report its definition and both groups\textquotesingle{} sizes, adjusted estimates and intervals. Otherwise, report the ordinary ITT analysis. |
+
+Ranking gives no priority to larger subgroups at a near tie. Report non-identification probabilities separately in simulations.
+
+### S1.3. Gaussian reference and resampling of the identifier {.unnumbered #sec-supp-gaussian-reference}
+
+The Gaussian reference in Section 3 replaces split-sample refits by the mirror
+pair $\hat\beta_g+\zeta_g$ and $\hat\beta_g-\zeta_g$, with
+$\zeta_g\sim N(0,s_g^2)$. For fixed observed estimates and standard errors,
+the consistency probability of this pair has the closed form in
+[Section S2.1](#sec-supp-gaussian-screen), yielding
+$t_g=\max\{c_{\mathrm{screen}},c_{\mathrm{cons}}+
+z_{(1+p^\star)/2}s_g\}$. This calculation is exact for the Gaussian mirror pair. Approximating
+literal split refits requires an influence expansion and, for non-Gaussian
+split perturbations, a Gaussian approximation. Table 2 uses population
+thresholds for the reference and trial-estimated thresholds for simulation.
+
+In Cox and GLM applications, the standard-error thresholds are held at
+their observed values during multiplier resampling. Consistent estimation
+of their root-$n$ limits makes the threshold-estimation error negligible
+at first order, as shown in
+[Section S5.1](#sec-supp-sampling-scope). The fixed-family approximation
+and coverage conditions are given in [Section 4](#sec-cox-glm).
+
+For the coefficient-based MR calculation, the same jointly generated perturbation vector is applied across the entire fixed eligible family. The coefficient-based effect and consistency criteria and ranking are recomputed on every draw. Restricting reselection to candidates that passed in the original data
+would omit variability introduced by screening. Both MR terms use the same successful reselections. Bias averages over selected identities conditional on identification; interval coverage also conditions on availability (Section 4.3). The complement follows the same selected subgroup. If the observed search selects no subgroup, the complement is the whole population and receives the ordinary ITT analysis.
+
+\Needspace{5\baselineskip}
+
+## S2. Gaussian reference calculations {.unnumbered #sec-supp-gaussian}
+
+*Proof of Lemma 1.* Let $Z=(\hat\beta_{g_1}-\beta_{g_1}-\hat\beta_{g_2}+\beta_{g_2})/\tau\sim N(0,1)$. Candidate $g_1$ wins when $Z>-k$. Thus the selected error is the error in $g_2$ plus $\tau Z1\{Z>-k\}$, giving $B_0(k)=\tau\phi(k)$. The same calculation conditional on the data gives $b_{\mathrm{MR}}=\tau\phi(\hat k)$; normal convolution gives $E\phi(k+Z)=\phi(k/\sqrt2)/\sqrt2$.
+
+For GH, let $X\sim N(k,1)$ and independently $U\sim N(0,1)$. Symmetry and $2h(a)=E|U-a|-a$ for $a\ge0$ give
+$$
+2E h(\lambda|X|)=E|U-\lambda X|-\lambda E|X|.
+$$
+Since $U-\lambda X\sim N(-\lambda k,\omega^2)$ and $E|N(m,s^2)|=2s h(|m|/s)+|m|$, substitution proves the GH mean-adjustment formula. $\square$
+
+*Equal effects in a larger family.* For an unscreened family with equal population effects, let $X,D\sim N_G(0,V)$ be independent and $H^*=\arg\max_g(X_g+D_g)$. The selection bias is $E\max_g X_g$. Gaussian conditioning gives $E(D\mid X+D)=(X+D)/2$, including for singular $V$, and hence
+$$
+E D_{H^*}=\tfrac12 E\max_g(X_g+D_g)
+=\frac{E\max_g X_g}{\sqrt2}.
+$$
+The observed-subgroup term has conditional mean zero. Therefore the mean two-term MR adjustment is $1/\sqrt2$ times the bias. This identity requires matching covariances and no screening; it does not assert unbiasedness after adjustment.
+
+### S2.1. The Gaussian consistency screen {.unnumbered #sec-supp-gaussian-screen}
+
+For candidate $g$, the mirror pair is $b_g+\zeta_g$ and $b_g-\zeta_g$,
+where $\zeta_g\sim N(0,s_g^2)$. Its consistency probability is
+$$
+\Pr\{b_g-|\zeta_g|>c_{\mathrm{cons}}\}
+=\max\left\{0,\;2\Phi\left(\frac{b_g-c_{\mathrm{cons}}}{s_g}\right)-1\right\}.
+$$
+Requiring this probability to be at least $p^\star\in(0,1)$ gives
+$b_g\ge c_{\mathrm{cons}}+z_{(1+p^\star)/2}s_g$.
+Combining it with the within-subgroup effect requirement gives $t_g$.
+This identity concerns the Gaussian mirror pair. Approximating literal
+split-sample refits by that pair is a separate step.
+
+### S2.2. Region moments and proof of Lemma 2 {.unnumbered #sec-supp-ols-coordinates}
+
+The following four-stratum representation applies to the six-candidate OLS illustration in [Section S3](#sec-supp-simulation).
+Let
+$\boldsymbol\gamma=(\gamma(1,1),\gamma(1,0),\gamma(0,1),\gamma(0,0))^\top$
+contain the stratum treatment effects from the outcome model, and let
+$\hat{\boldsymbol\gamma}$ contain the corresponding treatment-arm mean
+differences. Then
+$$
+\hat{\boldsymbol\gamma}\sim N_4(\boldsymbol\gamma,\Sigma),\qquad
+\Sigma=\operatorname{diag}\left(\frac{4\sigma^2}{20},
+\frac{4\sigma^2}{40},\frac{4\sigma^2}{80},\frac{4\sigma^2}{260}\right).
+$$
+These are stratum effects, whereas $\beta_g$ and $\hat\beta_g$ are the
+coefficients for candidate subgroup $g$. If $a_g$ contains the fractions
+of subjects in $g$ from the four strata, equation (2.1) gives
+$$
+\beta_g=a_g^\top\boldsymbol\gamma,\qquad
+\hat\beta_g=a_g^\top\hat{\boldsymbol\gamma}.
+$$
+For example, $a_{g_1}=(1/3,2/3,0,0)^\top$ and
+$a_{g_2}=(1/5,0,4/5,0)^\top$. Define $A$ to have rows $a_g^\top$, so
+$\beta=A\boldsymbol\gamma$, $\hat\beta=A\hat{\boldsymbol\gamma}$, and
+$V=A\Sigma A^\top$. The six-dimensional $V$ is singular, while
+$\Sigma$ is positive definite. The earlier two-candidate calculation could
+instead use its nonsingular $2\times2$ covariance directly.
+
+For $u\in\mathbb R^4$, let
+$\mathcal R_g=\{u:\mathcal S(Au)=g\}$. The candidate-mean functions in
+[Section 3.1](#sec-conditional-bias) are evaluated here at $Au$:
+$p_g(Au)=\Pr(u+U\in\mathcal R_g)$ and
+$q(Au)=\sum_g p_g(Au)$, where $U\sim N_4(0,\Sigma)$.
+Define the unnormalized region moments
+$$
+m_g(u)=E\{U\,1(u+U\in\mathcal R_g)\},\qquad
+M_g(u)=E\{UU^\top1(u+U\in\mathcal R_g)\}.
+$$
+Differentiation with respect to the four-dimensional argument $u$ gives
+$$
+m_g(u)=\Sigma\nabla_u p_g(Au),\qquad
+M_g(u)=\Sigma p_g(Au)+\Sigma\nabla_u^2p_g(Au)\Sigma.
+$$
+For the density $\varphi_4(v;u,\Sigma)$, with argument $v$ and mean $u$,
+the score is $\Sigma^{-1}(v-u)$ and the second derivative is the density
+times $\Sigma^{-1}(v-u)(v-u)^\top\Sigma^{-1}-\Sigma^{-1}$.
+Integrable Gaussian derivative envelopes justify differentiation.
+Because $D=AU$ has covariance $V$, the conditional unadjusted bias in
+Lemma 2 is
+$$
+B_0(A\boldsymbol\gamma)
+=\frac{\displaystyle\sum_g
+a_g^\top\Sigma\nabla_{\boldsymbol\gamma}
+p_g(A\boldsymbol\gamma)}{q(A\boldsymbol\gamma)}.
+$$
+
+At an observed stratum vector $u$ selecting $h=\mathcal S(Au)$, write
+$U^*\sim N_4(0,\Sigma)$ for the stratum perturbation. On
+$\{u+U^*\in\mathcal R_g\}$, the two-term MR quantity is
+$Q^*=(a_g+a_h)^\top U^*$. Hence
+$$
+\begin{aligned}
+b_{\mathrm{MR}}(Au)
+&=\frac{\sum_g(a_g+a_h)^\top m_g(u)}{q(Au)}\\
+&=B_0(Au)+a_h^\top\Sigma\nabla_u\log q(Au).
+\end{aligned}
+$$
+The second term equals
+$E_*\{D_h^*\mid\hat H^*\ne\varnothing\}$, which proves the adjustment
+identity in Lemma 2. Averaging over the observed selection regions gives
+$$
+E_{\boldsymbol\gamma}\!\left\{
+b_{\mathrm{MR}}(A\hat{\boldsymbol\gamma})
+\mid\hat H\ne\varnothing\right\}
+=\frac{\displaystyle\sum_g\int_{\mathcal R_g}
+b_{\mathrm{MR}}(Au)\varphi_4(u;\boldsymbol\gamma,\Sigma)\,du}
+{q(A\boldsymbol\gamma)},
+$$
+where $\varphi_4$ is the four-dimensional Gaussian density. Subtracting
+this mean adjustment from $B_0(A\boldsymbol\gamma)$ proves the
+residual-bias formula. With no screen, $q\equiv1$ and the originally
+selected subgroup's term vanishes. For the original two-candidate family
+this recovers $b_{\mathrm{MR}}=\tau\phi(\hat k)$.
+
+The four-stratum reduction is used to evaluate the OLS example. The general
+joint-influence construction for other models is given in
+[Supplementary Section S5](#sec-supp-general-mr).
+
+\Needspace{24\baselineskip}
+
+### S2.3. The ideal conditional IJ scale and coverage {.unnumbered}
+
+Define $c(u)=\operatorname{Cov}_*(U^*,Q^*\mid\hat H^*\ne\varnothing)$.
+The region moments give
+$$
+c(u)=\frac{\sum_gM_g(u)(a_g+a_h)}{q(Au)}
+-\frac{\Sigma\nabla_u q(Au)}{q(Au)}b_{\mathrm{MR}}(Au).
+$$
+Let $R$ contain the known-variance subject coefficients for the four
+cell contrasts, so that $U^*=R^\top\xi$ and $R^\top R=\Sigma$.
+Gaussian regression gives $E_*(\xi\mid U^*)=R\Sigma^{-1}U^*$.
+Successful reselection and $Q^*$ are functions of $U^*$, so
+$$
+\operatorname{Cov}_*(\xi,Q^*\mid\hat H^*\ne\varnothing)
+=R\Sigma^{-1}c(u),\qquad
+s_{\mathrm{IJ}}^2(Au)=c(u)^\top\Sigma^{-1}c(u).
+$$
+This resampling-scale identity requires no inverse of the singular
+candidate covariance and makes no claim about sampling variance.
+
+For a reported lower bound $L(\hat\beta)$, conditional coverage is
+$$
+\frac{1}{q(A\boldsymbol\gamma)}\sum_g\int_{\mathcal R_g}
+1\{L(Au)\le\beta_g\}\varphi_4(u;\boldsymbol\gamma,\Sigma)\,du.
+$$
+For the simultaneous bound, a reported failure is contained in the
+event that at least one candidate bound fails. Therefore
+$$
+\Pr_{\boldsymbol\gamma}\!\left(
+L_{\mathrm{sim}}\le\beta_{\hat H}\mid\hat H\ne\varnothing\right)
+\ge\max\left\{0,\;1-\frac{0.05}{q(A\boldsymbol\gamma)}\right\}.
+$$
+Its actual conditional coverage, and that of the MR-shifted bound,
+are evaluated using the preceding integral. The MR adjustment's sign
+is not assumed in this comparison.
+
+Numerical evaluation combines analytic normal moments with randomized
+quasi-Monte Carlo integration of the remaining Gaussian expectations.
+
+### S2.4. Unbiased estimation in the two-candidate Gaussian model {.unnumbered #sec-supp-unbiased}
+
+Fix a positive-definite $V$ and retain the unscreened two-candidate
+identifier of Section 2. Suppose that a statistic $\delta(\hat\beta)$,
+integrable under every $\beta\in\mathbb R^2$, satisfies
+$E_\beta\{\delta(\hat\beta)-\beta_{\hat H}\}=0$ for every $\beta$.
+Then $f(\hat\beta)=\hat\beta_{\hat H}-\delta(\hat\beta)$ satisfies
+$E_\beta f=\tau\phi(k)$.
+
+Let $\mathbf{1}=(1,1)^\top$ and
+$W_0=\mathbf{1}^\top V^{-1}\hat\beta$.
+The Gaussian coordinates $(\hat k,W_0)$ are independent, form an
+invertible linear transformation of $\hat\beta$, and have unrestricted
+means. Fixing the mean of $W_0$ and integrating over that coordinate
+therefore gives a function $f_0$, integrable under every $N(k,1)$ law,
+such that
+$$
+\int f_0(x)\phi(x-k)\,dx=\tau\phi(k)
+\qquad\text{for every }k\in\mathbb R.
+$$
+Equivalently,
+$$
+\int e^{kx}f_0(x)\phi(x)\,dx=\frac{\tau}{\sqrt{2\pi}}
+\qquad\text{for every }k\in\mathbb R.
+$$
+Let $\mu(dx)=f_0(x)\phi(x)\,dx$. Integrability under every normal location gives $\int e^{a|x|}|\mu|(dx)<\infty$ for each $a>0$. Its bilateral Laplace transform is therefore entire. The displayed identity on the real line extends to the imaginary axis, where uniqueness of the Fourier transform identifies $\mu$ with $\tau/\sqrt{2\pi}$ times a point mass at zero. This contradicts its absolute continuity. Thus no such integrable unbiased
+estimator exists. This impossibility result applies to the stated Gaussian selected-mean
+model; extensions to screened identifiers or Cox and GLM coefficients are
+not established.
+
+### S2.5. MR-IJ normal coverage in the two-candidate example {.unnumbered #sec-supp-two-candidate-ci}
+
+For the covariance in Table 1, MR-IJ normal coverage follows from the
+joint Gaussian errors and resampling covariance, despite the nonnormal
+selected error.
+
+Conditional on observed winner $h$, let $j$ denote the other candidate and
+put $a=\Phi(|\hat k|)-|\hat k|\phi(|\hat k|)$. Direct Gaussian integration gives
+$$
+\operatorname{Cov}_*(\xi_i,D^*_{\hat H^*})
+=a\,d_{h,i}+(1-a)\,d_{j,i},
+$$
+where the influence contributions here are the known-variance coefficients
+in (2.4). To see this, write
+$W=(D_h^*-D_j^*)/\tau\sim N(0,1)$ and
+$D^*_{\hat H^*}=D_j^*+\tau W1\{W\ge-|\hat k|\}$.
+Gaussian conditioning and
+$E\{W^2 1(W\ge-u)\}=\Phi(u)-u\phi(u)$ yield the stated covariance.
+The factor $a$ includes the change in winner as the perturbations vary;
+using only the reselection probability $\Phi(|\hat k|)$ would omit this term.
+Adding the fixed-observed-subgroup contribution gives
+$$
+s_{\mathrm{IJ}}^2
+=(1+a)^2v_{hh}+(1-a)^2v_{jj}+2(1-a^2)v_{hj}.
+$$
+Since $d\{\Phi(u)-u\phi(u)\}/du=u^2\phi(u)\ge0$ for $u\ge0$,
+$1/2\le a\le1$. For
+$V=\left(\begin{smallmatrix}20/3&4/3\\4/3&4\end{smallmatrix}\right)$,
+the expression increases on $a\in[1/2,1]$ for either winner. Its infima are
+$18$ for $h=g_1$ and $38/3$ for $h=g_2$, so
+$s_{\mathrm{IJ}}\ge\sqrt{38/3}$ for every observed estimate vector.
+
+*Corollary S2.1.* Under the known-covariance Gaussian model of Table 1,
+the ideal MR-IJ normal 95% lower bound and its two-sided 95% interval each
+have coverage at least 95%, uniformly over the two true candidate effects.
+
+*Proof.* Write $D=\hat\beta-\beta\sim N_2(0,V)$.
+The adjustment satisfies $0\le b_{\mathrm{MR}}\le\sqrt8\,\phi(0)$.
+Consequently, the adjusted selected error is at most $\max_gD_g$,
+and its absolute value is at most
+$\max_g|D_g|+\sqrt8\,\phi(0)$. The largest marginal standard deviation
+is $\sqrt{20/3}$. Bonferroni bounds, which allow the overlap covariance,
+give probability at least 0.95 to each of the events
+$\max_gD_g\le\sqrt{20/3}\,z_{0.975}$ and
+$\max_g|D_g|\le\sqrt{20/3}\,z_{0.9875}$.
+The smallest critical-value margins satisfy
+$$
+\begin{aligned}
+\sqrt{20/3}\,z_{0.975}
+&=5.061 < z_{0.95}\sqrt{38/3}=5.854,\\
+\sqrt{20/3}\,z_{0.9875}+\sqrt8\,\phi(0)
+&=6.916 < z_{0.975}\sqrt{38/3}=6.976.
+\end{aligned}
+$$
+The respective events therefore imply coverage for the one-sided bound
+and the two-sided interval. Neither bound depends on the true mean
+vector, proving uniformity over the effect gap. $\square$
+
+The constants concern this covariance and any common positive multiple
+of it. The proof is a Gaussian comparison argument; the four-stratum
+OLS representation is not needed. It yields an asymptotic result for
+a Cox or GLM joint limit with the same covariance shape under
+[Section S5.1](#sec-supp-sampling-scope). Estimated covariance and a finite
+number of multiplier draws require the corresponding approximation.
+
+### S2.6. Gaussian integration for calibrated bounds and distances {.unnumbered #sec-supp-two-candidate-numerics}
+
+The reference entries in Tables 1 and S1 evaluate the ideal known-covariance procedures. The observed standardized difference is
+$\widehat k=(\widehat\beta_{g_1}-\widehat\beta_{g_2})/\tau\sim N(k,1)$.
+For $x\ne0$, let $h_x=g_1$ when $x>0$ and $h_x=g_2$ when $x<0$.
+Its value at zero does not affect the Gaussian integrals below.
+
+For a generic Gaussian coefficient-error vector $D\sim N_2(0,V)$, define
+$W=(D_{g_1}-D_{g_2})/\tau$. Gaussian conditioning gives
+$$
+D_{g_j}=c_{g_j}W+\nu,\qquad W\sim N(0,1),\quad
+\nu\sim N(0,\rho^2),\quad W\perp \nu,
+$$
+where $c_{g_1}=(v_{11}-v_{12})/\tau$,
+$c_{g_2}=(v_{12}-v_{22})/\tau$, and
+$\rho^2=v_{11}-c_{g_1}^2=28/9$ for the covariance in Table 1.
+Consequently, the selected coefficient error conditional on $\widehat k=x$
+has distribution $N\{c_{h_x}(x-k),\rho^2\}$.
+Let $S_{\mathrm{ord}}(x)=s_{h_x}$, let $S_{\mathrm{IJ}}(x)$ be the scale
+in Section S2.5, and write $b(x)=\tau\phi(x)$.
+
+For the conditional multiplier calculation, use fresh copies $W^*,\nu^*$,
+independent of one another and of the observed data, with these same
+distributions. Set $D_{g_j}^*=c_{g_j}W^*+\nu^*$.
+At observed difference $x$, the first-level perturbed difference is $x+W^*$
+and its selected identity is $h_{x+W^*}$. The adjusted calibration error is
+$$
+e^*=c_{h_{x+W^*}}W^*+\nu^*-b(x+W^*).
+$$
+For $a\in\{\mathrm{IJ},\mathrm{ord}\}$, the conditional distribution
+function of $T_a^*=e^*/S_a(x+W^*)$ is
+$$
+F_a(t;x)=\int_{-\infty}^{\infty}
+\Phi\!\left\{\frac{tS_a(x+w)-c_{h_{x+w}}w+b(x+w)}{\rho}\right\}
+\phi(w)\,dw.
+$$
+Let $q_a(x)$ solve $F_a\{q_a(x);x\}=0.95$.
+The calibrated lower-bound distance below the unadjusted estimate is
+$d_a(x)=b(x)+S_a(x)q_a(x)$.
+The scale inside $F_a$ is evaluated at the perturbed difference;
+the scale multiplying $q_a(x)$ is evaluated at the observed difference.
+
+For a lower-bound procedure $m$, let $d_m(x)$ be its signed distance
+below the unadjusted estimate. Its mean distance and selected-effect coverage are
+$$
+\begin{aligned}
+\bar d_m(k)&=\int d_m(x)\phi(x-k)\,dx,\\
+C_m(k)&=\int\Phi\!\left\{\frac{d_m(x)-c_{h_x}(x-k)}{\rho}\right\}
+\phi(x-k)\,dx.
+\end{aligned}
+$$
+For the unadjusted and MR-IJ normal bounds,
+$d_m(x)=z_{0.95}s_{h_x}$ and $b(x)+z_{0.95}S_{\mathrm{IJ}}(x)$,
+respectively. The GH distance is the conditional 0.95 quantile of (2.6).
+Simultaneous distances use the fixed-family maximum critical value
+$c_{0.95}=1.94171$, with $b(x)$ added for the MR-simultaneous bound.
+Distances are calculated at each observed difference before averaging.
+The selection probabilities are $\Phi(k)$ and $\Phi(-k)$, and the
+mean selected size is $60\Phi(k)+100\Phi(-k)$.
+
+The inner and outer integrals are split at $w=-x$ and $x=0$.
+Deterministic Gaussian integration and quantile inversion provide the
+reference entries in Tables 1 and S1. Increasing the split quadrature resolution from 48/64
+to 108/144 outer/inner nodes changed coverage probabilities by less
+than $1.1\times10^{-13}$ and mean distances by less than
+$2.8\times10^{-13}$ in these calculations. These are numerical
+convergence checks, not certified error bounds. MR-SE calibrated
+lower-bound coverages round to 94.7% at each gap. With empirical HC3 contributions and finite resampling, the corresponding coverages were 94.8%, 94.5%, and 94.8%. In every calibration draw the MR-adjusted child estimate is centered at the immediate parent coefficient for the child-selected identity. The ordinary and IJ roots use their respective child scales and signed, type-1 empirical quantiles. The simultaneous bounds share the same empirical 0.95 quantile of the first-level maximum of the two standardized increments.
+
+\begin{table}[H]
+\centering
+\small
+\begin{minipage}{\linewidth}
+\emph{Table S1. Additional two-candidate OLS lower bounds. Ideal Gaussian reference / fresh subject-level simulation.}\par\smallskip
+\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrr@{}}
+\toprule
+ & $k=-1$ & $k=0$ & $k=+1$ \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Lower-bound coverage (\%)}} \\
+MR-IJ calibrated & 93.9 / 94.0 & 93.8 / 93.8 & 94.2 / 94.3 \\
+Simultaneous & 95.2 / 95.3 & 95.1 / 94.9 & 96.0 / 96.0 \\
+MR-simultaneous & 96.9 / 96.8 & 96.9 / 96.9 & 97.0 / 97.1 \\
+\addlinespace
+\multicolumn{4}{@{}l}{\emph{Mean distance below unadjusted estimate}} \\
+MR-IJ calibrated & 4.1 / 4.2 & 4.5 / 4.6 & 4.5 / 4.6 \\
+Simultaneous & 4.1 / 4.1 & 4.4 / 4.5 & 4.8 / 4.9 \\
+MR-simultaneous & 4.7 / 4.8 & 5.2 / 5.4 & 5.5 / 5.5 \\
+\bottomrule
+\end{tabular*}
+\par\smallskip
+\footnotesize Each pair gives the ideal known-covariance reference and the fitted-data simulation, respectively. The reference is a theoretical benchmark computed by deterministic Gaussian integration (Section S2.6); it uses no simulated data. The simulation uses the same 20,000 fresh trials per gap as Table 1. Its Monte Carlo standard errors are 0.12 to 0.17 percentage point for coverage and below 0.006 for distance. Distance is the unadjusted selected estimate minus the lower bound, in outcome units.
+\end{minipage}
+\end{table}
+
+## S3. Screened six-candidate OLS reference {.unnumbered #sec-supp-simulation}
+
+### S3.1. Selection probabilities and inference {.unnumbered}
+
+The four strata and three gap scenarios are those of Section 2. The size requirement of at least 60 subjects excludes the two intersections containing 20 and 40 subjects. Alongside $g_1$ and $g_2$, the eligible family includes $g_3=\{X_1=0\}$, $g_4=\{X_2=0\}$, $g_5=\{X_1=0,X_2=1\}$ and $g_6=\{X_1=0,X_2=0\}$. Their sizes in candidate order are 60, 100, 340, 300, 80 and 260. At $k=0$ their effects are 4.0, 4.0, 1.5, 1.1, 3.0 and 1.0.
+
+For this Gaussian reference, $\hat\beta\sim N_6(\beta,V)$ with known $V=A\Sigma A^\top$ as in Section S2.2. Its rank is four. With $c_{\rm screen}=c_{\rm cons}=0$ and $p^\star=0.90$, the Gaussian mirror screen in Section S2.1 admits a candidate when $\hat\beta_g\ge t_g=z_{0.95}s_g$, where $s_g=2\sigma/\sqrt{n_g}$. All six candidates are screened again at each perturbed coefficient vector. Both MR terms use successful reselections, so the perturbation of the original winner can have nonzero conditional mean. Conditional on identification, the mean selected size is $\sum_g n_g p_g(\beta)/q(\beta)$.
+
+The nominal 95% lower bounds use $z_{0.95}$ for unadjusted and MR-IJ normal inference and the fixed-family Gaussian maximum critical value $c_{0.95}=2.241$ for simultaneous and MR-simultaneous inference. The latter two bounds center at the raw and MR-adjusted estimates, respectively. Section S2.3 gives the conditional coverage integral.
+
+At $k=0$, a subgroup is identified in 83.3% of trials. Among these trials, 43.0% select $g_1$, 38.0% select $g_2$ and 19.0% select one of the four lower-effect candidates. The mean true selected effect is 3.7. At $k=-1$, $g_5$ has effect 6.5, close to 6.8 in $g_2$. The analogous biomarker-positive, age-over-65 stratum at $k=+1$ contains only 40 subjects and fails the size requirement.
+
+\begin{table}[H]
+\centering\small
+\begin{minipage}{\linewidth}
+\emph{Table S2. Gaussian reference for screened six-candidate OLS.}\par\smallskip
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrr@{}}
+\toprule
+Quantity & $k=-1$ & $k=0$ & $k=+1$ \\
+\midrule
+No selection (\%) & 1.7 & 16.7 & 5.4 \\
+$g_1$ selected (\%) & 14.1 & 35.8 & 76.4 \\
+$g_2$ selected (\%) & 47.2 & 31.6 & 9.6 \\
+$g_3$ selected (\%) & 0.3 & 1.4 & 0.4 \\
+$g_4$ selected (\%) & 0.2 & 1.3 & 1.3 \\
+$g_5$ selected (\%) & 36.1 & 9.6 & 6.2 \\
+$g_6$ selected (\%) & 0.3 & 3.5 & 0.7 \\
+Mean selected size (subjects) & 88.6 & 94.3 & 71.4 \\
+Unadjusted bias & 1.1 & 2.0 & 1.2 \\
+MR residual bias & $-0.018$ & 0.32 & $-0.10$ \\
+\addlinespace
+\multicolumn{4}{@{}l}{\emph{Lower-bound coverage (\%)}} \\
+Unadjusted & 89.1 & 85.5 & 90.4 \\
+MR-IJ normal & 99.8 & 99.8 & 99.9 \\
+Simultaneous & 97.0 & 96.0 & 97.3 \\
+MR-simultaneous & 98.3 & 98.0 & 98.3 \\
+\addlinespace
+\multicolumn{4}{@{}l}{\emph{Mean distance below unadjusted estimate}} \\
+Unadjusted & 3.6 & 3.6 & 4.1 \\
+MR-IJ normal & 6.8 & 6.7 & 7.3 \\
+Simultaneous & 4.8 & 5.0 & 5.5 \\
+MR-simultaneous & 6.0 & 6.7 & 6.8 \\
+\bottomrule
+\end{tabular*}
+\par\smallskip\footnotesize Selection probabilities use all trials. Other quantities condition on identification. Bias and signed distances are in outcome units. Numerical integration standard errors were below 0.001 outcome units for bias and 0.03 percentage point for coverage.
+\end{minipage}
+\end{table}
+
+### S3.2. Simulation check of the Gaussian reference {.unnumbered}
+
+The simulation generated 20,000 trials per gap from the fixed, balanced OLS design. Inference used the known covariance, the corresponding fixed screen, and the simultaneous critical value in Section S3.1. Among the 19,628, 16,644, and 18,917 trials with a selected subgroup, respectively, 8,192 shared Gaussian perturbations per trial estimated the two-term MR adjustment and centered IJ covariances on successful reselections. This simulation checks the theoretical known-covariance reference.
+
+\begin{table}[H]
+\centering\small
+\begin{minipage}{\linewidth}
+\emph{Table S3. Simulated bias and lower-bound coverage for the Gaussian OLS reference.}\par\smallskip
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrr@{}}
+\toprule
+Quantity & $k=-1$ & $k=0$ & $k=+1$ \\
+\midrule
+Unadjusted bias & 1.1 (0.015) & 2.0 (0.012) & 1.2 (0.015) \\
+MR residual bias & $-0.047$ (0.018) & 0.35 (0.017) & $-0.073$ (0.019) \\
+Unadjusted coverage (\%) & 89.2 (0.22) & 85.2 (0.27) & 90.2 (0.22) \\
+MR-IJ normal coverage (\%) & 99.8 (0.03) & 99.8 (0.04) & 99.8 (0.03) \\
+Simultaneous coverage (\%) & 97.0 (0.12) & 95.8 (0.16) & 97.2 (0.12) \\
+MR-simultaneous coverage (\%) & 98.2 (0.09) & 98.0 (0.11) & 98.3 (0.09) \\
+\bottomrule
+\end{tabular*}
+\par\smallskip\footnotesize Monte Carlo standard errors are in parentheses. Bias is in outcome units and coverage is for the selected effect conditional on identification.
+\end{minipage}
+\end{table}
+
+The largest absolute discrepancies from integration were 0.029 outcome units for bias, approximately 0.3 percentage point each for coverage and selection probabilities. Of 48 comparisons, one exceeded two combined standard errors. At $k=+1$, $g_4$ was selected in 1.1% of simulated trials compared with 1.3% by integration, a difference of 2.7 combined standard errors. In a check doubling the perturbations to 16,384 for the first 1,000 trials per gap, the largest paired change in the mean MR adjustment was approximately 0.0011 outcome units. Two MR-simultaneous lower bounds at $k=-1$ changed coverage classification, increasing coverage by 0.2 percentage point (paired standard error 0.14). All other coverage classifications persisted.
+
+## S4. Alternative multiplier distributions {.unnumbered #sec-supp-multipliers}
+
+The main calculations use independent Gaussian multipliers. Their linear combinations with fixed subject contributions are exactly Gaussian. This includes estimated Cox and GLM contributions; approximating the sampling distribution requires additional regularity conditions.
+
+Independent Rademacher multipliers, equal to $-1$ or $+1$ with probability
+$1/2$, and independent $\operatorname{Poisson}(1)-1$ multipliers also have
+mean zero and variance one. Applied to the same contributions, they reproduce
+the conditional covariance but generally give different finite-sample
+distributions. A common Gaussian limit requires a multiplier central limit
+theorem controlling individual contributions; matching two moments does not
+establish equivalent screening or inference.
+
+For independent fair-coin splitting, the first-order split perturbation uses
+Rademacher multipliers; the two fitted split estimates need not be exactly
+mirror images of the estimate using all subjects in the candidate subgroup. Bootstrap multiplicities in a
+fixed-size resample have a dependent multinomial distribution. Their marginal
+Poisson limits do not make finite-sample counts independent Poisson variables.
+Any alternative multiplier analysis must retain the same screening rule and
+successful-reselection conditioning, and assess its resulting approximation.
+
+## S5. General Gaussian moment identity for fixed-family MR {.unnumbered #sec-supp-general-mr}
+
+Let $\mathcal F=\{g_1,\ldots,g_G\}$ be a finite, fixed candidate family,
+and let $\mathcal S_t$ be a measurable screening-and-selection map with
+fixed thresholds $t$. A rank-reduced Gaussian representation of all
+candidate and complementary coefficient errors is
+$$
+\hat{\boldsymbol\beta}=\boldsymbol\beta+A Z,\qquad
+\hat{\boldsymbol\beta}^{c}=\boldsymbol\beta^{c}+C Z,
+\qquad Z\sim N_r(0,\Sigma),\quad \Sigma>0,
+$$
+Here $A,C\in\mathbb R^{G\times r}$ and $G=|\mathcal F|$. The two
+coefficient vectors are the candidate and complement blocks of
+$\widehat{\boldsymbol\theta}$ in (4.1), with covariances
+$$
+V=A\Sigma A^\top,\qquad
+\Omega=\begin{pmatrix}A\\C\end{pmatrix}
+\Sigma\begin{pmatrix}A\\C\end{pmatrix}^{\!\top}.
+$$
+The coordinate $z$ below is an observed realization of the reduced error
+$Z$; in contrast, $u$ in Section S2.2 denotes stratum coefficient values.
+Row $a_g^\top$ of $A$ gives the error in candidate coefficient $g$,
+and row $c_g^\top$ of $C$ gives the error in the coefficient fitted to
+subjects outside $g$. The full candidate covariance $A\Sigma A^\top$ may be
+singular. Fix an observed reduced coordinate $z$ for which
+$h=\mathcal S_t(\boldsymbol\beta+A z)\ne\varnothing$. For an independent
+$U\sim N_r(0,\Sigma)$, write
+$\hat H^*=\mathcal S_t\{\boldsymbol\beta+A(z+U)\}$ and define the
+successful-reselection regions
+$$
+\mathcal R_g(z)=\{u:\mathcal S_t(\boldsymbol\beta+A(z+u))=g\},\quad
+q_g(z)=\Pr\{U\in\mathcal R_g(z)\},\quad q(z)=\sum_gq_g(z)>0,
+$$
+and their unnormalized moments
+$$
+m_g(z)=E\{U1(U\in\mathcal R_g(z))\},\qquad
+M_g(z)=E\{UU^\top1(U\in\mathcal R_g(z))\},
+\quad m(z)=\sum_gm_g(z).
+$$
+For either target, let $\ell_g=a_g$ (selected subgroup) or $\ell_g=c_g$
+(complement), and set
+$Q_{\ell}^*=(\ell_{\hat H^*}+\ell_h)^\top U$ on successful reselections.
+
+\Needspace{16\baselineskip}
+*Proposition S5.1.* Conditional on the fixed family, thresholds, observed
+estimates, and Gaussian covariance above, the two-term correction and its
+centered IJ scale are
+$$
+\begin{aligned}
+b_{\ell,h}(z)
+&=E\{Q_{\ell}^*\mid \hat H^*\ne\varnothing\}
+ =\frac{\sum_g(\ell_g+\ell_h)^\top m_g(z)}{q(z)}\\
+&=\underbrace{\frac{\sum_g\ell_g^\top m_g(z)}{q(z)}}_{\text{reselected term}}
+ +\ell_h^\top\frac{m(z)}{q(z)},\\
+v_{\ell,h}(z)
+&=\operatorname{Cov}(U,Q_{\ell}^*\mid \hat H^*\ne\varnothing)\\
+&=\frac{\sum_gM_g(z)(\ell_g+\ell_h)}{q(z)}
+ -\frac{m(z)}{q(z)}b_{\ell,h}(z),\\
+s_{\mathrm{IJ},\ell}^2(z)&=v_{\ell,h}(z)^\top\Sigma^{-1}v_{\ell,h}(z).
+\end{aligned}
+$$
+The observed-target term $\ell_h^\top m(z)/q(z)$ can be nonzero under
+successful-reselection conditioning. Without screening, $q(z)=1$ and
+$m(z)=0$. The regions include all possible selected identities, permitting
+population ties and near ties. Their probabilities are smooth Gaussian
+convolutions of bounded measurable functions, so density differentiation gives
+$$
+m_g(z)=\Sigma\nabla_zq_g(z),\qquad
+M_g(z)=\Sigma q_g(z)+\Sigma\nabla_z^2q_g(z)\Sigma.
+$$
+These are exact identities under the stated Gaussian reference law. Applying them to an outcome-generated family also requires justification of that law for discovery. They are the general rank-reduced counterparts of the moment identities
+used in the four-stratum OLS derivation.
+
+*Proof.* On $\mathcal R_g(z)$, the reselected coefficient perturbation is
+$\ell_g^\top U$ and the fixed-observed-winner perturbation is
+$\ell_h^\top U$. Summing the truncated first moments over the disjoint
+successful regions and dividing by $q(z)$ gives the first expression for
+$b_{\ell,h}$. Separating the fixed term and using $m=\sum_gm_g$ gives its
+decomposition. The conditional first moment of $U$ is $m/q$, and its
+conditional cross-moment with $Q_\ell^*$ is
+$q^{-1}\sum_gM_g(\ell_g+\ell_h)$. Subtracting their product proves the
+formula for $v_{\ell,h}$.
+
+For the derivative identities, write
+$q_g(z)=\int 1\{\mathcal S_t(\boldsymbol\beta+A(z+u))=g\}
+\varphi_r(u;0,\Sigma)\,du$. After the change of variable $w=z+u$,
+differentiate the normal density $\varphi_r(w-z;0,\Sigma)$ once and twice.
+Its score is $\Sigma^{-1}(w-z)$ and its Hessian is the density times
+$\Sigma^{-1}(w-z)(w-z)^\top\Sigma^{-1}-\Sigma^{-1}$. This yields the
+stated $m_g$ and $M_g$ identities. The indicator is bounded, and the
+first two density derivatives admit integrable Gaussian envelopes locally
+in $z$, justifying differentiation under the integral without a boundary
+regularity assumption.
+
+To connect the reduced covariance to subject multipliers, let $\Psi$ be
+the $n\times2G$ matrix of coefficient-scale subject contributions, ordered
+as in (4.1), with rank $r$. Choose a full-column-rank basis
+$R\in\mathbb R^{n\times r}$ and $K\in\mathbb R^{r\times2G}$ such that
+$\Psi=RK$, with the candidate and complement rows of $K^\top$
+partitioned as $A$ and $C$. For
+$\xi\sim N_n(0,I_n)$, set $U=R^\top\xi$ and $\Sigma=R^\top R$; then the
+joint perturbations equal $K^\top U$. Gaussian conditioning gives
+$E(\xi\mid U)=R\Sigma^{-1}U$, and hence
+$\operatorname{Cov}(\xi,Q_\ell^*\mid \hat H^*\ne\varnothing)
+=R\Sigma^{-1}v_{\ell,h}$. Its squared Euclidean norm is
+$v_{\ell,h}^\top\Sigma^{-1}v_{\ell,h}$, the stated IJ scale. This argument
+uses a nonsingular representation of the joint influence span, not an inverse
+of the singular candidate covariance. The same proof applies to the
+complement after replacing $a_g$ by $c_g$. $\square$
+
+### S5.1. Repeated-sampling scope {.unnumbered #sec-supp-sampling-scope}
+
+If the Gaussian location model above is also the repeated-sampling model, let
+$\mathcal O_h=\{z:\mathcal S_t(\boldsymbol\beta+A z)=h\}$ and
+$p_{\mathrm{id}}=\Pr\{\mathcal S_t(\boldsymbol\beta+A Z)\ne\varnothing\}$.
+Provided this probability is positive and the relevant moments are integrable,
+the selected-target bias conditional on identification is
+$$
+B_\ell=\frac{1}{p_{\mathrm{id}}}
+ \sum_h\int_{\mathcal O_h}\ell_h^\top z\,
+ \varphi_r(z;0,\Sigma)\,dz,
+$$
+while the mean MR correction is
+$$
+\bar b_\ell=\frac{1}{p_{\mathrm{id}}}
+ \sum_h\int_{\mathcal O_h}b_{\ell,h}(z)
+ \varphi_r(z;0,\Sigma)\,dz.
+$$
+Thus the residual bias is $B_\ell-\bar b_\ell$; Proposition S5.1 does not
+assert that it is zero. The complement follows by taking $\ell_g=c_g$.
+These integrals average over the selected identity conditional on identification.
+
+*Covariance substitution in Lemma 1.* Write the conditional adjustments as
+$a_{\mathrm{MR}}(d,u)=u\phi(d/u)$ and
+$a_{\mathrm{GH}}(d,u)=u h(\lambda|d|/u)$, where $d$ is the observed coefficient
+difference and $u>0$. Since $h'(x)=-\Phi(-x)$,
+$$
+\partial_u a_{\mathrm{MR}}(d,u)
+ =\{1+(d/u)^2\}\phi(d/u)\le2\phi(1),\qquad
+\partial_u a_{\mathrm{GH}}(d,u)
+ =\phi(\lambda|d|/u)\le\phi(0).
+$$
+Consequently, for either adjustment $m$,
+$|a_m(d,u_1)-a_m(d,u_2)|\le C_m|u_1-u_2|$ uniformly in $d$, with
+$C_{\mathrm{MR}}=2\phi(1)$ and $C_{\mathrm{GH}}=\phi(0)$. Evaluating this
+bound at the random observed difference proves
+$$
+a_m(\hat\beta_{g_1}-\hat\beta_{g_2},\hat\tau)
+-a_m(\hat\beta_{g_1}-\hat\beta_{g_2},\tau)=o_p(\tau)
+\quad\text{if }\hat\tau/\tau\to_p1.
+$$
+No independence of the coefficient and covariance estimates is needed.
+The result holds uniformly over observed gaps, including ties. If also
+$E|\hat\tau/\tau-1|\to0$, the expected absolute difference is $o(\tau)$.
+Under the Gaussian sampling model, the mean-adjustment and residual-bias
+identities in Lemma 1 therefore acquire $o(\tau)$ remainders. Relative
+consistency and uniform integrability of $\hat\tau/\tau$ suffice for this
+expectation conclusion [@vandervaart1998]. When $\tau$ is of order
+$n^{-1/2}$, the remainders are $o(n^{-1/2})$, smaller than the first-order
+coefficient scale.
+
+This argument concerns covariance substitution at the same observed
+coefficients. It does not make the observed standardized gap consistent
+along a local sequence: if $k$ has a finite limit, then
+$\hat k\Rightarrow k+Z$, where $Z\sim N(0,1)$. In particular, estimating
+covariance consistently does not remove the residual MR bias at a true tie.
+
+For Cox and GLM sampling distributions, this Gaussian approximation
+requires a fixed finite family, joint asymptotic linearity of all subgroup
+and complement coefficients, consistent scaled full covariance estimation,
+and a multiplier approximation to their joint error.
+
+For transfer of the ideal IJ scale, use the fixed-dimensional representation
+$D^*=\widehat\Omega^{1/2}\zeta$, where
+$\zeta\sim N_{2G}(0,I_{2G})$ and the square root is symmetric and positive
+semidefinite. For either target, the successful-reselection event and
+$Q_\ell^*$ are functions of $D^*$. Gaussian regression therefore gives
+$$
+s_{\mathrm{IJ},\ell}=\|\operatorname{Cov}_{*,s}(\zeta,Q_\ell^*)\|_2.
+$$
+Indeed, if $w=\operatorname{Cov}_{*,s}(D^*,Q_\ell^*)$, both this norm and the
+subject-multiplier norm square to $w^\top\widehat\Omega^+w$, where $+$
+denotes the Moore--Penrose inverse. The symmetric square root is continuous
+on the positive semidefinite cone. Thus consistency of the scaled full
+covariance couples the normalized perturbations in fixed $2G$ dimensions,
+even when rank changes. Under the selection-continuity conditions below,
+Gaussian moment bounds and a positive reselection probability give
+convergence of the normalized conditional covariance by dominated integration.
+No rank-stability assumption is required; degenerate ranking contrasts
+still require the separate treatment stated below.
+
+For the standard-error threshold in Section 3,
+suppose $\sqrt n\,\hat s_g\to_p\sigma_g$ for every $g$ and write
+$c=z_{(1+p^\star)/2}$. The maximum is a Lipschitz function, so
+$$
+\begin{aligned}
+&\sqrt n\left|
+\max\{c_{\mathrm{screen}},c_{\mathrm{cons}}+c\hat s_g\}
+-\max\{c_{\mathrm{screen}},c_{\mathrm{cons}}+c\sigma_g/\sqrt n\}
+\right|\\
+&\hspace{3em}\le c\,|\sqrt n\,\hat s_g-\sigma_g|\to_p0.
+\end{aligned}
+$$
+Thus standard-error estimation adds no first-order threshold term in this
+case. The same conclusion holds for a refitted-bootstrap standard error
+under conditional consistency. More general estimated screening quantities
+must be included in the joint limit or shown negligible.
+To state the selection-continuity condition, write
+$$
+\eta_{g,n}=\sqrt n\,(t_{g,n}-\beta_{g,n}),\qquad
+\kappa_{gh,n}=\sqrt n\,(\beta_{g,n}-\beta_{h,n}),
+$$
+and suppose these quantities have limits in the extended real line.
+At normalized coefficient error $w$, admission is determined by
+$w_g\ge\eta_{g,n}$ and ranking by $w_g-w_h\ge-\kappa_{gh,n}$.
+The limiting inequalities define the local screening-and-selection map.
+Require zero limiting probability for each admission or ranking equality
+that can change its output, both for the observed Gaussian error and
+for its sum with an independent Gaussian perturbation. Together with
+negligible threshold-estimation error on this scale, these conditions
+ensure stability of the selected identity away from the boundaries.
+The observed-data identification probability must remain bounded below by a positive
+constant along the sequence.
+
+True ties in population effects are permitted when the relevant Gaussian
+contrasts are nondegenerate. A degenerate contrast with a zero limiting
+gap can place positive probability on a ranking boundary; specifying a
+tie convention alone does not justify the asymptotic transfer. Such a
+comparison must either be exactly preserved, with stable deterministic
+handling, or receive a separate analysis of its finer-order terms.
+The exact Gaussian moment identities remain valid for the specified map
+even when this continuity condition fails. Bias limits additionally
+require finite moments and uniform integrability sufficient to pass
+from weak convergence to expectations.
+
+*Estimated covariance and thresholds in Lemma 2.* Conditional on the data,
+the subgroup perturbation vector has law $N_G(0,\widehat V)$ exactly. The decomposition
+in Lemma 2 therefore remains exact when its bias function and additional
+conditional mean are both evaluated with $\widehat V$ and the observed
+thresholds. These thresholds are fixed within a resampling calculation and
+vary across trials. The algebra does not require OLS or a saturated model;
+only its exact repeated-sampling interpretation uses the Gaussian location
+model.
+
+For the first-order statement, make the sample size explicit. Let
+$\mathcal A_n$ be an event with probability tending to one on which all
+$2G$ coefficient fits and their influence quantities are finite. Use finite
+extensions outside $\mathcal A_n$ for convergence statements, with a positive
+semidefinite extension of the covariance. Let $\Omega_n$ be a deterministic
+reference covariance for the full vector, with subgroup block $V_n$, and assume
+$$
+n\Omega_n\to\Omega_\infty,\qquad
+\sqrt n(\widehat{\boldsymbol\theta}_n-\boldsymbol\theta_n)
+ \Rightarrow N_{2G}(0,\Omega_\infty),\qquad
+n\widehat\Omega_n\to_p\Omega_\infty.
+$$
+Here $G=|\mathcal F|$ is fixed, and joint asymptotic linearity and these limits
+hold along the stated sequence of data-generating laws. Unscaled covariance
+consistency alone is insufficient because the covariances are of order $1/n$.
+Let $t_n$ be the reference thresholds and assume
+$\sqrt n(\hat t_n-t_n)\to_p0$, as established above for the standard-error
+screen. Retain the local boundary and positive-identification conditions above.
+
+On $\mathcal A_n$, define
+$\widehat H_n=\mathcal S_{\widehat t_n}(\widehat{\boldsymbol\beta}_n)$,
+and set $\widehat H_n=\varnothing$ outside $\mathcal A_n$ for this limiting
+argument. Then $\mathcal E_n=\{\widehat H_n\ne\varnothing\}$ denotes
+identification with finite fits. Here $\widehat{\boldsymbol\beta}_n$ is the
+candidate block; the full vector also contains the complement coefficients. This convention is only for the limiting argument; Section 4.3 retains target-specific interval availability.
+
+Let $\hat b_n$ denote the ideal MR adjustment using the estimated covariance
+and thresholds, and $b_n^{\mathrm G}$ the adjustment at the same observed
+coefficients using $\Omega_n,t_n$. Extend each to zero outside $\mathcal A_n$
+and when its own observed rule returns no subgroup. Then
+$\hat b_n-b_n^{\mathrm G}=o_p(n^{-1/2})$; the two observed selections differ
+with probability tending to zero. To express the repeated-sampling result,
+let $Y_n\sim N_{2G}(\boldsymbol\theta_n,\Omega_n)$ and
+$H_n^{\mathrm G}=\mathcal S_{t_n}(Y_{\beta,n})$, where $Y_{\beta,n}$ is its
+candidate block. The roman superscript $\mathrm G$ identifies the
+Gaussian-reference experiment.
+Write $B_{0,n}^{\mathrm G}$ and $R_{\mathrm{MR},n}^{\mathrm G}$ for the Gaussian conditional
+bias and residual bias given by Lemma 2 in this reference experiment.
+Under the moment conditions below,
+$$
+\begin{aligned}
+\Pr(\hat H_n=g)&=\Pr(H_n^{\mathrm G}=g)+o(1),\qquad g\in\mathcal F\cup\{\varnothing\},\\
+E\{\hat\beta_{\hat H_n,n}-\beta_{\hat H_n,n}\mid\mathcal E_n\}
+ &=B_{0,n}^{\mathrm G}+o(n^{-1/2}),\\
+E\{\tilde\beta^{\mathrm{MR}}_{\hat H_n,n}-\beta_{\hat H_n,n}
+      \mid\mathcal E_n\}
+ &=R_{\mathrm{MR},n}^{\mathrm G}+o(n^{-1/2}).
+\end{aligned}
+$$
+The expectations condition on identification with finite fits. The probability
+statement needs no additional moments. For the bias statements, require
+uniform integrability of
+${\|\sqrt n(\widehat{\boldsymbol\theta}_n-\boldsymbol\theta_n)\|1(\mathcal A_n)}$
+and $\sqrt{\operatorname{tr}(n\widehat\Omega_n)}1(\mathcal A_n)$.
+A uniform bound on
+$E\{\operatorname{tr}(n\widehat\Omega_n)1(\mathcal A_n)\}$ ensures the
+latter condition. Neither asymptotic normality nor
+$\Pr(\mathcal A_n)\to1$ alone suffices for bias convergence. The full-vector
+conditions give the analogous bias statements for the selected complement.
+
+*Argument.* Couple the Gaussian perturbations through their covariance
+square roots. Away from the stated admission and ranking boundaries,
+selection indicators and the truncated Gaussian moments converge. On an
+observed selection $h$, the event $D_h^*\ge0$ guarantees that at least $h$
+qualifies, so the probability of successful reselection is at least $1/2$.
+The adjustment's denominator is therefore bounded away from zero, and
+$\sqrt n|\hat b_n|\le4\sqrt{\operatorname{tr}(n\widehat\Omega_n)}$
+on $\mathcal A_n$. Continuity gives the substitution and probability results.
+The stated uniform integrability gives convergence of the normalized bias
+numerators restricted to $\mathcal A_n$; division by
+$\Pr(\mathcal E_n)\to p_{\mathrm{id}}>0$ gives the two bias approximations
+[@vandervaart1998]. Thus a small probability of observed-data identification remains relevant even though successful reselection is bounded
+below. $\square$
+
+For Cox working-model coefficients, the joint influence expansion must
+include risk-set effects and consistently estimate the covariance of the
+population partial-likelihood roots [@linwei1989]. For GLM working-model
+coefficients, use the corresponding estimating-function expansion. In either
+case, retain cross-covariances from overlapping subjects; inverse model
+information need not estimate the required covariance under misspecification.
+The result concerns a fixed finite family and the coefficient screen in
+Section 3. An outcome-generated candidate family would require an additional approximation. Literal split rules, event-count and fit-eligibility criteria, or random estimated cut locations require their own joint perturbation approximation or a demonstration that their contribution is negligible; they are not covered solely by the coefficient-threshold calculation.
+
+These results concern ideal conditional moments. For the adjustment computed
+from finitely many multipliers, its numerical error must be $o_p(n^{-1/2})$,
+which follows by increasing the number of draws under the same moment conditions.
+For an IJ scale computed from finitely many subject multipliers, the numerical
+error of its covariance norm must also be controlled as the number of subjects
+grows. A consistent covariance does not itself establish nominal coverage; the
+coverage limit and its additional conditions are given next.
+
+### S5.2. Conditional confidence-interval coverage {.unnumbered #sec-supp-ci-coverage}
+
+The coverage argument uses the adjusted selected error and the actual IJ
+scale jointly. It does not require the adjusted error to be Gaussian or
+the IJ scale to equal its sampling standard deviation. Within the Gaussian reference experiment of Proposition S5.1, let
+$H=\mathcal S_t(\boldsymbol\beta+AZ)$ and
+$\mathcal E=\{H\ne\varnothing\}$. In this subsection, $\mathcal E$ refers to identification in that reference experiment; $\mathcal E_n$ denotes the fitted-data event in Section S5.1. For either target, the adjusted error is
+$$
+\Lambda_\ell(Z)=\ell_H^\top Z-b_{\ell,H}(Z),
+\qquad\text{on }\mathcal E.
+$$
+Here $\ell_g=a_g$ gives the selected subgroup and $\ell_g=c_g$ its
+complement. Write $s_{\mathrm{IJ},\ell}(Z)$ for the actual scale in
+Proposition S5.1, evaluated with the observed winner $H$.
+
+*Proposition S5.2.* Let $0<\alpha<1/2$ and $p_{\mathrm{id}}>0$.
+The conditional coverage
+of a lower bound with critical value $c$ is
+$$
+\begin{aligned}
+&\Pr\{\Lambda_\ell(Z)\le c\,s_{\mathrm{IJ},\ell}(Z)\mid\mathcal E\}\\
+&\quad=\frac{1}{p_{\mathrm{id}}}\sum_h\int_{\mathcal O_h}
+1\{\ell_h^\top z-b_{\ell,h}(z)
+   \le c\,s_{\mathrm{IJ},\ell}(z)\}
+\varphi_r(z;0,\Sigma)\,dz.
+\end{aligned}
+$$
+For a two-sided interval, replace the expression to the left of the
+inequality inside the indicator by its absolute value.
+Define, over all $h$ and $z\in\mathcal O_h$,
+$$
+b_{\ell,*}=\sup |b_{\ell,h}(z)|,\qquad
+b_{\ell,-}=\sup[-b_{\ell,h}(z)]_+,\qquad
+s_{\ell,*}=\inf s_{\mathrm{IJ},\ell}(z).
+$$
+When the corresponding quantities are finite, sufficient conditions for
+coverage at least $1-\alpha$ are
+$$
+\begin{aligned}
+q_{1-\alpha}\!\left(\max_g\ell_g^\top Z\mid\mathcal E\right)
+  +b_{\ell,-}
+&\le z_{1-\alpha}s_{\ell,*}
+&&\text{(lower bound)},\\
+q_{1-\alpha}\!\left(\max_g|\ell_g^\top Z|\mid\mathcal E\right)
+  +b_{\ell,*}
+&\le z_{1-\alpha/2}s_{\ell,*}
+&&\text{(two-sided interval)}.
+\end{aligned}
+$$
+Here $q_{1-\alpha}(\cdot\mid\mathcal E)$ denotes a conditional quantile.
+
+*Proof.* On $\mathcal O_h$, the coefficient error is $\ell_h^\top Z$,
+so subtraction of the adjustment and integration over the disjoint
+selection regions give the coverage identity. On $\mathcal E$,
+$$
+\Lambda_\ell(Z)\le\max_g\ell_g^\top Z+b_{\ell,-},\qquad
+|\Lambda_\ell(Z)|\le\max_g|\ell_g^\top Z|+b_{\ell,*}.
+$$
+Each stated inequality ensures that an event having conditional
+probability at least $1-\alpha$ is contained in the corresponding
+coverage event, because $s_{\mathrm{IJ},\ell}(Z)\ge s_{\ell,*}$.
+$\square$
+
+These sufficient conditions compare the error with the interval width;
+they do not assert a variance ordering. An inconclusive inequality does
+not imply undercoverage: the exact joint probability can still exceed
+$1-\alpha$. For uniformity over a class with
+$p_{\mathrm{id}}\ge p_0>0$, each conditional quantile can be replaced
+by the corresponding unconditional quantile at level $1-\alpha p_0$,
+with constants that bound the whole class.
+
+For the calibrated procedures, let $q_{a,p,h}(z)$ be the ideal conditional
+root quantile from Section 4.2 at observed reduced error coordinate $z$ with selected identity $h$,
+evaluated separately with $\ell_g=a_g$ for the subgroup and $\ell_g=c_g$ for its complement. The subgroup selection is the same in both calculations. Here
+$a\in\{\mathrm{IJ},\mathrm{ord}\}$,
+$s_{\mathrm{IJ},h}(z)=s_{\mathrm{IJ},\ell}(z)$ and
+$s_{\mathrm{ord},h}(z)=(\ell_h^\top\Sigma\ell_h)^{1/2}$.
+Assume the relevant inner moments, calibration quantiles and positive finite
+scales exist almost surely on observed identification. Exact Gaussian
+lower-bound coverage is
+$$
+\frac{1}{p_{\mathrm{id}}}\sum_h\int_{\mathcal O_h}
+1\!\left\{\ell_h^\top z-b_{\ell,h}(z)
+\le s_{a,h}(z)q_{a,1-\alpha,h}(z)\right\}
+\varphi_r(z;0,\Sigma)\,dz.
+$$
+For the two-sided calibrated interval the indicator becomes
+$$
+1\!\left\{s_{a,h}(z)q_{a,\alpha/2,h}(z)
+\le \ell_h^\top z-b_{\ell,h}(z)
+\le s_{a,h}(z)q_{a,1-\alpha/2,h}(z)\right\}.
+$$
+Coverage depends on the joint distribution of the observed error, scale
+and calibration quantiles; the quantile levels alone do not guarantee
+$1-\alpha$. For an ideal availability event $\mathcal A$ defined by the observed state, integrate over
+$\mathcal O_h\cap\mathcal A$ and divide by $\Pr(\mathcal E\cap\mathcal A)$.
+With finite Monte Carlo samples, apply this conditioning to the joint
+experiment including those samples.
+
+For the maximal effect with screening rule of Section 3 with fixed
+thresholds, any observed vector returning $h$ satisfies $\hat\beta_h\ge t_h$. The event $D_h^*\ge0$
+then guarantees successful reselection, so its probability is at least
+$1/2$. In particular, the successful-reselection adjustment is bounded:
+$|b_{\ell,h}|\le4E\max_g|\ell_g^\top U|$.
+This does not bound the probability that the observed search returns a
+subgroup, which is $p_{\mathrm{id}}$. Screening therefore retains the
+outer conditioning in Proposition S5.2. The two-term correction and the
+centered covariances must both use successful reselections.
+
+*Cox and GLM limit for MR-IJ normal.* For a fixed normal critical value $c$, apply Proposition S5.2 under Section S5.1 to the limiting joint Gaussian experiment, with the candidate levels and
+thresholds centered and expressed on the root-$n$ scale of the competition.
+The scaled adjusted
+error, its scaled IJ scale, and the identification indicator converge
+jointly to $\Lambda_\ell(Z)$, $s_{\mathrm{IJ},\ell}(Z)$, and
+$1(\mathcal E)$, respectively. This follows from the joint coefficient
+limit, consistent covariance estimation, and continuity off the stated
+selection boundaries. The conditional Gaussian first and second moments
+converge by dominated integration: their integrands have at most
+quadratic growth, Gaussian moments are uniformly bounded locally, and
+successful-reselection probabilities are positive. Using the fixed $2G$-dimensional symmetric-square-root representation in Section S5.1, the same dominated-integration argument applies to the conditional covariance defining the IJ scale, including when the limiting covariance is singular.
+If $\Pr\{\Lambda_\ell=c\,s_{\mathrm{IJ},\ell},\mathcal E\}=0$
+(or $\Pr\{|\Lambda_\ell|=c\,s_{\mathrm{IJ},\ell},\mathcal E\}=0$
+for two sides), convergence of event probabilities and
+$\Pr(\mathcal E_n)\to p_{\mathrm{id}}>0$ give the coverage limit in
+Proposition S5.2. A verified sufficient inequality therefore proves
+asymptotic conservative coverage. A corresponding transfer for calibrated intervals would also require joint convergence of the state-dependent calibration quantiles, scales and adjusted error, with continuity at the coverage boundary. Uniform claims require these approximations to hold uniformly over the specified class.
+
+*Stable selection.* If one candidate is selected and passes screening
+with probability tending to one in both sampling and reselection, the
+ideal adjustment is $o_p(n^{-1/2})$ and both MR terms use the same
+coefficient perturbation. The IJ scale is then asymptotically
+twice that coefficient's ordinary standard error, while the adjusted
+error has its ordinary centered Gaussian limit. For a target with positive
+limiting coefficient variance, the limiting coverage is
+$\Phi(2z_{1-\alpha})$ for the lower bound and
+$2\Phi(2z_{1-\alpha/2})-1$ for the two-sided interval, both conservative.
+This holds for the selected subgroup and its complement.
+
+For finite multiplier samples, let
+$B=(B_{\mathrm{obs}},B_{\mathrm{cal}},B_{\mathrm{in}})$ collect their
+three sizes. Let $\mathcal A_B$ be the appropriate endpoint-availability
+event from Section 4.3 for the method and group under study. Reported intervals condition additionally on $\mathcal A_B$. Transfer of the ideal result requires negligible
+Monte Carlo error and either direct treatment of
+$\mathcal E\cap\mathcal A_B$ or
+$\Pr(\mathcal A_B^c\mid\mathcal E)\to0$.
+For the maximal effect with screening rule of Section 3 with fixed
+thresholds and Gaussian perturbations, the reselection probability is at least $1/2$,
+which controls first-level failure to identify a subgroup. A calibrated interval additionally requires defined finite second-level moments and quantiles of the studentized calibration statistic. Other screening maps require their own assessment of identification and interval availability. An unconditional familywise failure bound $\alpha$ alone
+gives only $\max\{0,1-\alpha/p_{\mathrm{id}}\}$ conditional coverage,
+or the corresponding bound with
+$\Pr(\mathcal E\cap\mathcal A_B)$ for reported finite-$B$ intervals.
+
+### S5.3. Population Cox targets and fixed-design covariance {.unnumbered #sec-supp-cox-example}
+
+Index the eight fixed stratum-by-treatment types of [Section 3](#sec-six-cox)
+by $a$, and let $k(a)\in\{1,2,3,4\}$ denote the baseline stratum
+associated with type $a$. Type $a$ has size $n_a$, treatment indicator
+$A_a$, event rate $\lambda_a=0.035\exp\{A_a\delta_{k(a)}\}$,
+and total event-or-censoring rate $\rho_a=\lambda_a+0.025$.
+We observe $Y=\min(T,C)$ and $\Delta=1\{T\le C\}$.
+
+For $r=0,1$, set $\pi_{ga}=n_a/n_g$ for types in $g$ and zero otherwise,
+and take $A_a^0=1$. Define
+$$
+S_{rg}(t;b)=\sum_a\pi_{ga}A_a^r\exp(bA_a-\rho_at),\qquad
+a_{rg}(t)=\sum_a\pi_{ga}A_a^r\lambda_a e^{-\rho_at}.
+$$
+With $\bar A_g(t;b)=S_{1g}(t;b)/S_{0g}(t;b)$, the population Cox estimating-equation root and its sensitivity per subject within $g$ satisfy
+$$
+\begin{aligned}
+0 &= \int_0^\infty \{a_{1g}(t)-\bar A_g(t;\beta_g)a_{0g}(t)\}\,dt,\\
+\mathcal I_g &= \int_0^\infty a_{0g}(t)\bar A_g(t;\beta_g)
+                  \{1-\bar A_g(t;\beta_g)\}\,dt.
+\end{aligned}
+$$
+Mixtures of strata can have nonproportional hazards. In that case
+$\exp(\beta_g)$ summarizes the specified working model under the specified
+censoring law. The coefficient influence for a subject of type $a$ in $g$
+includes its contribution to the risk sets,
+$$
+\psi_{ga}(y,d)=\mathcal I_g^{-1}\left[
+ d\{A_a-\bar A_g(y;\beta_g)\}
+ -e^{\beta_g A_a}\int_0^y\{A_a-\bar A_g(u;\beta_g)\}
+   \frac{a_{0g}(u)}{S_{0g}(u;\beta_g)}\,du\right].
+$$
+Centering within each fixed type gives the population reference covariance
+$$
+V_{gh}=\sum_{a\subset g\cap h}\frac{n_a}{n_gn_h}
+\operatorname{Cov}_a\{\psi_{ga}(Y,\Delta),\psi_{ha}(Y,\Delta)\}.
+$$
+Here $\operatorname{Cov}_a$ denotes covariance under the outcome distribution
+of a subject in fixed type $a$, and $E_a$ denotes expectation under that
+same distribution. The function $\psi_{ga}$ is an unscaled within-subgroup
+influence. Its coefficient-scale contribution under the fixed allocation is
+$$
+\frac{1}{n_g}\{\psi_{ga}(Y,\Delta)-E_a\psi_{ga}(Y,\Delta)\},
+$$
+which explains the factors $n_a/(n_gn_h)$ in the covariance.
+Both contributions use the same $(Y,\Delta)$ on the overlap. Their moments
+are integrals against the event and censoring densities
+$\lambda_a e^{-\rho_a y}$ and $0.025e^{-\rho_a y}$.
+
+The stratum effects $(\delta_1,\delta_2,\delta_3,\delta_4)$ are
+$(0.8,0.21337017,0.74531939,0.1)$, $(0.8,0.21337017,0.3,0.1)$ and
+$(0.8,0.73678881,0.3,0.1)$ for $k=-1,0,+1$, respectively
+(decimal places retained to specify the design). Table S4 gives the
+resulting population hazard-ratio summaries.
+
+\begin{table}[H]
+\centering
+\small
+\begin{minipage}{\linewidth}
+\emph{Table S4. Population treatment-only Cox hazard ratios $\exp(\beta_g)$.}\par\smallskip
+\begin{tabular*}{\linewidth}{@{}ll@{\extracolsep{\fill}}rrrr@{}}
+\toprule
+Candidate & Definition & $n_g$ & $k=-1$ & $k=0$ & $k=+1$ \\
+\midrule
+$g_1$ & Biomarker positive & 60 & 1.5 & 1.5 & 2.1 \\
+$g_2$ & Age $\le65$ & 100 & 2.1 & 1.5 & 1.5 \\
+$g_3$ & Biomarker negative & 340 & 1.3 & 1.2 & 1.2 \\
+$g_4$ & Age $>65$ & 300 & 1.1 & 1.1 & 1.2 \\
+$g_5$ & Biomarker negative, age $\le65$ & 80 & 2.1 & 1.3 & 1.3 \\
+$g_6$ & Biomarker negative, age $>65$ & 260 & 1.1 & 1.1 & 1.1 \\
+\bottomrule
+\end{tabular*}
+\end{minipage}
+\end{table}
+
+For each simulated trial, let $\dot\beta_{g,i}$ be the derivative of the fitted
+coefficient with respect to subject $i$'s contribution to the estimating
+equation, equal to zero outside $g$. Before fixed-type centering, its
+population counterpart is $\psi_{ga}(Y_i,\Delta_i)/n_g$ for a subject
+in type $a$. Write $\overline{\dot\beta}_{g,a}$ for its mean within that type.
+The coefficient-scale influence contributions are
+$$
+d_{g,i}=\sqrt{\frac{n_a}{n_a-1}}
+\left(\dot\beta_{g,i}-\overline{\dot\beta}_{g,a}\right),\qquad i\in a.
+$$
+The subgroup columns of $\Psi$ are these contributions, and hence
+$$
+\widehat V_{gh}=\sum_i d_{g,i}d_{h,i}
+=\sum_a\frac{n_a}{n_a-1}\sum_{i\in a}
+(\dot\beta_{g,i}-\overline{\dot\beta}_{g,a})
+(\dot\beta_{h,i}-\overline{\dot\beta}_{h,a}).
+$$
+The same construction provides the complement columns and the complete
+covariance $\widehat\Omega=\Psi^\top\Psi$. The within-type correction
+respects the fixed allocation. The Gaussian reference uses population
+$V$ for selection and screening; the simulated trials use $\widehat V$.
+The full covariance supplies subgroup/complement perturbations, ordinary
+robust scales and the corresponding simultaneous benchmarks.
+Influence contributions and thresholds remain fixed within each trial;
+all six eligible candidates are screened at each perturbation. This
+comparison uses the unrounded inclusive coefficient threshold and the
+six specified candidate sets without optional similarity pruning.
+
+The numerical Gaussian reference uses 12 independent randomized
+integration scrambles per gap, each with 2,048 outer Gaussian realizations, 1,024
+first-level coefficient perturbations and 1,024 second-level integration points. Candidate selection uses six
+Gaussian coordinates; the full candidate/complement covariance has rank
+eight. Conditional moments of the two remaining complement innovations
+are integrated analytically. A separate 131,072-point Gaussian net
+evaluates simultaneous critical values. Between-scramble standard errors
+measure randomized integration variability. In the internal-resolution
+comparison, increasing the first-level and inner counts from 1,024 to
+2,048 changed calibrated lower, upper or two-sided coverage by less than
+0.15 percentage point across the two targets. This is a resolution
+diagnostic, not a certified error bound. The reference evaluates ideal
+conditional moments and omits practical Monte Carlo IJ subtraction.
+
+*Finite multiplier calculations.* Each simulated trial uses 5,000 independent
+perturbations for the observed adjustment, 1,000 first-level perturbations
+for calibration, and a separate sample of 5,000 second-level multiplier
+vectors shared across first-level perturbations. The same subject multipliers
+are used across overlapping coefficients, and the same first-level
+perturbations support both calibrated procedures.
+
+At the observed or first-level perturbed vector, calculate the following
+separately for the selected subgroup and its complement. Let $\mathcal U$
+contain the retained successful reselections and $M=|\mathcal U|$.
+These sets and counts may differ between groups; within each calculation,
+both MR terms and covariance centerings use the same set. Complement
+coefficients follow the corresponding selected identities. For $M>0$, write
+$$
+\widehat b_{\mathrm{MC}}=\bar Q
+=M^{-1}\sum_{b\in\mathcal U}Q_b,\qquad
+r_b=\bar Q-Q_b,\qquad
+\bar\xi_i=M^{-1}\sum_{b\in\mathcal U}\xi_{ib}.
+$$
+The uncorrected and Monte Carlo-corrected squared IJ scales are
+$$
+\begin{aligned}
+\widehat v_{\mathrm{unc}}
+&=\sum_{i=1}^n\left\{\frac{1}{M}\sum_{b\in\mathcal U}
+(\xi_{ib}-\bar\xi_i)r_b\right\}^2,\\
+\widehat v_{\mathrm{corr}}
+&=\widehat v_{\mathrm{unc}}-\frac{n}{M^2}
+\sum_{b\in\mathcal U}r_b^2.
+\end{aligned}
+$$
+Among available finite quantities, use the corrected squared scale if
+positive, otherwise the uncorrected squared scale if positive, otherwise
+the positive fitted ordinary variance. Denote the selected squared scale
+by $\widehat v_{\mathrm{use}}$ and set
+$\widehat s_{\mathrm{IJ,MC}}=\sqrt{\widehat v_{\mathrm{use}}}$.
+This rule replaces the ideal IJ scale at both levels. The Monte Carlo
+subtraction is not part of the ideal Gaussian reference.
+
+For each group and studentizing scale $a$, let $\mathcal K_a$ contain
+the first-level perturbations with finite computed calibration statistic,
+and let $K_a=|\mathcal K_a|$. For $K_a>0$, quantiles use the left-inverse
+empirical distribution: for $0<p<1$, the empirical $p$-quantile is
+the order statistic with index $\lceil pK_a\rceil$ in this retained
+sample. The signs are preserved: the levels are 0.95 and 0.05 for the
+separate one-sided bounds, and 0.975 and 0.025 for the two-sided interval.
+Endpoint availability is defined in Section 4.3.
+
+*Retained draws in the fitted Cox trials.* For a given target, a draw belongs to $\mathcal U$ when a child is selected and the coefficient increments for both its coordinate and the fixed parent's coordinate are finite. For the complement these are the two corresponding complement increments. A candidate with an unavailable subgroup fit cannot win. A missing complement fit leaves its coordinate unavailable. Each fit requires both arms and at least one event per arm, a finite coefficient, a positive finite fitted scale and finite subject contributions.
+
+At observation, one retained draw suffices for the two means. With fewer than two, the IJ covariance is unavailable and the fitted ordinary scale is used when available. With zero draws the subgroup MR estimate is unavailable; a fitted complement retains its unadjusted estimate. At a first-level state with no winner there is no calibration statistic. Otherwise each target requires at least two retained inner draws for its MR estimate and studentization. A nonfinite root is excluded from that target's calibration sample. One finite root suffices for a type-1 quantile; an empty sample leaves the corresponding calibrated limits unavailable.
+
+*Simultaneous benchmarks.* The subgroup and complement coordinates form
+separate families. For one such family, write $c_L,c_U,c_2$ for its
+computed lower, upper and two-sided critical values. With center $\mu$
+and the selected coordinate's ordinary standard error $s$, the reported
+nominal 95\% endpoints are
+$$
+L_1=\mu-sc_L,\qquad U_1=\mu+sc_U,\qquad
+[L_2,U_2]=[\mu-sc_2,\mu+sc_2].
+$$
+The simultaneous and MR-simultaneous centers are
+$\widehat\beta_{\widehat H}$ and $\widetilde\beta^{\mathrm{MR}}_{\widehat H}$,
+respectively; for the complement, use $\widehat\beta_{\widehat H^c}$ and
+$\widetilde\beta^{\mathrm{MR}}_{\widehat H^c}$. Within each family, both
+procedures use the same ordinary scale and critical values. MR centering
+does not preserve a simultaneous-coverage guarantee by itself. Retain
+separate lower and upper critical values in finite samples.
+
+For the fitted Cox trials, let $Z_{jb}$ be the first-level multiplier increment for coordinate $j$ divided by its fitted ordinary standard error, and let $q_p$ be the type-1 empirical quantile over the 1,000 draws $b$. Within each six-coordinate family, $c_L=q_{.95}(\max_j Z_{jb})$, $c_U=-q_{.05}(\min_j Z_{jb})$ and $c_2=q_{.95}(\max_j |Z_{jb}|)$. If any coordinate in that family has a nonfinite or nonpositive scale, all three critical values for that family are unavailable. The other reporting family is evaluated separately.
+
+The Cox simulation used 10,000 trials per gap. All trials were successfully
+analyzed, and a subgroup was identified in 9,567, 7,014 and 8,781 trials
+at $k=-1,0,+1$, respectively. Every identified trial supplied all six
+procedures for both the selected subgroup and its complement. All computed observed and
+first-level IJ scales used the corrected squared scale; the uncorrected
+and ordinary alternatives were not needed. Comparisons of the two
+calibrated procedures therefore use identical identified trials.
+Generating effects and population covariance enter the reference and
+evaluation targets, while inference uses only the individual simulated
+trial. Differences between the Gaussian reference and Cox estimates
+combine the Gaussian approximation, covariance estimation and finite
+multiplier calculation; this comparison does not isolate their contributions.
+
+At $k=0$, Gaussian standard errors for $g_1$ and $g_2$ are 0.33 and
+0.25, with thresholds 0.54 and 0.42 in log-hazard-ratio units.
+Consequently, 32.7% and 45.7% pass marginally, whereas 27.8% and 23.1%
+ultimately win. At $k=-1$ the Gaussian passing probability for $g_2$
+is 90.8%; at $k=+1$ it is 74.6% for $g_1$. The scenarios therefore vary
+both the standardized gap and the absolute signal relative to screening.
+The supplementary numerical results give selection probabilities for all six candidates and their Monte Carlo or numerical standard errors.
+
+### S5.4. Cox simulation results for the subgroup and complement {.unnumbered #sec-supp-cox-intervals}
+
+Tables S5 and S6 give results for the selected subgroup and its complement. Electronic results provide full-precision estimates, Monte Carlo standard errors, endpoint means and distances from the MR center.
+
+\begin{table}[H]
+\centering
+\begin{minipage}{\linewidth}
+\setstretch{1}
+\fontsize{9}{10.8}\selectfont
+\hypertarget{cox-selected-table}{}\emph{Table S5. Selected subgroup. Cox simulation study.}\par\smallskip
+Of 10,000 attempts per gap, a subgroup was identified in 9,567, 7,014 and 8,781 trials at $k=-1,0,+1$, respectively. All six procedures were available in each identified trial.\par\medskip
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.0}
+\emph{A. Coverage and two-sided tail errors (\%)}\par\smallskip
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrrrr@{}}
+\toprule
+Procedure & $C_L$ & $C_U$ & $C_2$ & $E_L$ & $E_U$ \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{$k=-1$}} \\
+Unadjusted & 87.4 & 100.0 & 93.1 & 6.9 & 0.0 \\
+Simultaneous & 96.3 & 100.0 & 98.2 & 1.8 & 0.0 \\
+MR-simultaneous & 98.0 & 96.3 & 97.2 & 1.0 & 1.7 \\
+MR-IJ normal & 99.8 & 92.9 & 95.6 & 0.0 & 4.4 \\
+MR-IJ calibrated & 91.6 & 93.3 & 90.7 & 4.9 & 4.5 \\
+MR-SE calibrated & 93.4 & 91.3 & 90.2 & 3.4 & 6.4 \\
+\addlinespace[3pt]
+\multicolumn{6}{@{}l}{\emph{$k=0$}} \\
+Unadjusted & 80.4 & 100.0 & 89.6 & 10.4 & 0.0 \\
+Simultaneous & 94.6 & 100.0 & 97.4 & 2.6 & 0.0 \\
+MR-simultaneous & 97.7 & 100.0 & 98.7 & 1.3 & 0.0 \\
+MR-IJ normal & 99.7 & 99.2 & 99.8 & 0.0 & 0.2 \\
+MR-IJ calibrated & 88.2 & 98.7 & 92.6 & 7.0 & 0.4 \\
+MR-SE calibrated & 93.2 & 98.4 & 96.0 & 3.6 & 0.4 \\
+\addlinespace[3pt]
+\multicolumn{6}{@{}l}{\emph{$k=+1$}} \\
+Unadjusted & 88.2 & 100.0 & 93.6 & 6.4 & 0.0 \\
+Simultaneous & 96.9 & 100.0 & 98.5 & 1.5 & 0.0 \\
+MR-simultaneous & 98.3 & 99.9 & 99.2 & 0.8 & 0.0 \\
+MR-IJ normal & 99.8 & 97.4 & 99.0 & 0.0 & 1.0 \\
+MR-IJ calibrated & 91.4 & 95.1 & 93.0 & 4.4 & 2.7 \\
+MR-SE calibrated & 93.9 & 93.5 & 92.7 & 3.0 & 4.3 \\
+\bottomrule
+\end{tabular*}
+\par\medskip
+\emph{B. Mean width and signed distances from the unadjusted estimate}\par\smallskip
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrrrr@{}}
+\toprule
+Procedure & Width & $\hat\beta-L_1$ & $U_1-\hat\beta$ & $\hat\beta-L_2$ & $U_2-\hat\beta$ \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{$k=-1$}} \\
+Unadjusted & 1.1 & 0.47 & 0.47 & 0.56 & 0.56 \\
+Simultaneous & 1.4 & 0.64 & 0.64 & 0.72 & 0.72 \\
+MR-simultaneous & 1.4 & 0.81 & 0.47 & 0.89 & 0.55 \\
+MR-IJ normal & 1.7 & 0.88 & 0.54 & 1.0 & 0.67 \\
+MR-IJ calibrated & 1.3 & 0.58 & 0.51 & 0.65 & 0.67 \\
+MR-SE calibrated & 1.2 & 0.67 & 0.37 & 0.76 & 0.46 \\
+\addlinespace[3pt]
+\multicolumn{6}{@{}l}{\emph{$k=0$}} \\
+Unadjusted & 1.1 & 0.48 & 0.48 & 0.57 & 0.57 \\
+Simultaneous & 1.5 & 0.65 & 0.65 & 0.73 & 0.73 \\
+MR-simultaneous & 1.5 & 0.90 & 0.40 & 0.97 & 0.48 \\
+MR-IJ normal & 1.5 & 0.86 & 0.36 & 0.98 & 0.48 \\
+MR-IJ calibrated & 1.2 & 0.62 & 0.35 & 0.68 & 0.47 \\
+MR-SE calibrated & 1.2 & 0.76 & 0.25 & 0.85 & 0.33 \\
+\addlinespace[3pt]
+\multicolumn{6}{@{}l}{\emph{$k=+1$}} \\
+Unadjusted & 1.3 & 0.54 & 0.54 & 0.64 & 0.64 \\
+Simultaneous & 1.6 & 0.73 & 0.73 & 0.82 & 0.82 \\
+MR-simultaneous & 1.6 & 0.93 & 0.53 & 1.0 & 0.62 \\
+MR-IJ normal & 1.8 & 0.95 & 0.55 & 1.1 & 0.69 \\
+MR-IJ calibrated & 1.4 & 0.63 & 0.51 & 0.70 & 0.66 \\
+MR-SE calibrated & 1.3 & 0.76 & 0.38 & 0.87 & 0.46 \\
+\bottomrule
+\end{tabular*}
+\par\smallskip
+\fontsize{8}{9.6}\selectfont $C_L$ and $C_U$ are coverage of the separate one-sided 95\% limits $L_1$ and $U_1$. $C_2$ is coverage of the two-sided 95\% interval $[L_2,U_2]$; $E_L=100\Pr(L_2>\beta)$ and $E_U=100\Pr(U_2<\beta)$ are its two tail errors. Here $\beta$ and $\hat\beta$ denote the population coefficient and unadjusted estimate for the selected subgroup. All probabilities condition on identification and the availability of the specified interval. Width is $U_2-L_2$. Distances are computed within trial from the selected subgroup's unadjusted estimate, and all quantities in panel B are in log-hazard-ratio units. Percentages have one decimal and effect-scale summaries have two significant digits. Rounding can obscure the exact identity $C_2+E_L+E_U=100$.
+\end{minipage}
+\end{table}
+
+\clearpage
+
+\begin{table}[H]
+\centering
+\begin{minipage}{\linewidth}
+\setstretch{1}
+\fontsize{9}{10.8}\selectfont
+\hypertarget{cox-complement-table}{}\emph{Table S6. Induced complement. Cox simulation study.}\par\smallskip
+Of 10,000 attempts per gap, a subgroup was identified in 9,567, 7,014 and 8,781 trials at $k=-1,0,+1$, respectively. All six procedures were available in each identified trial.\par\medskip
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.0}
+\emph{A. Coverage and two-sided tail errors (\%)}\par\smallskip
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrrrr@{}}
+\toprule
+Procedure & $C_L$ & $C_U$ & $C_2$ & $E_L$ & $E_U$ \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{$k=-1$}} \\
+Unadjusted & 96.8 & 93.0 & 95.0 & 1.5 & 3.6 \\
+Simultaneous & 99.3 & 98.2 & 98.9 & 0.3 & 0.9 \\
+MR-simultaneous & 98.1 & 98.5 & 98.3 & 0.9 & 0.8 \\
+MR-IJ normal & 99.7 & 99.8 & 100.0 & 0.0 & 0.0 \\
+MR-IJ calibrated & 94.8 & 94.3 & 94.1 & 2.8 & 3.1 \\
+MR-SE calibrated & 95.1 & 94.6 & 94.7 & 2.7 & 2.6 \\
+\addlinespace[3pt]
+\multicolumn{6}{@{}l}{\emph{$k=0$}} \\
+Unadjusted & 97.2 & 92.7 & 95.0 & 1.3 & 3.7 \\
+Simultaneous & 99.5 & 97.9 & 98.8 & 0.2 & 1.0 \\
+MR-simultaneous & 98.0 & 98.3 & 98.0 & 1.1 & 0.9 \\
+MR-IJ normal & 99.7 & 99.8 & 99.9 & 0.0 & 0.1 \\
+MR-IJ calibrated & 94.1 & 93.1 & 92.8 & 3.6 & 3.6 \\
+MR-SE calibrated & 94.7 & 94.0 & 93.8 & 3.1 & 3.1 \\
+\addlinespace[3pt]
+\multicolumn{6}{@{}l}{\emph{$k=+1$}} \\
+Unadjusted & 96.4 & 92.7 & 94.1 & 1.8 & 4.1 \\
+Simultaneous & 99.1 & 97.7 & 98.7 & 0.3 & 1.0 \\
+MR-simultaneous & 97.9 & 98.0 & 98.0 & 1.1 & 0.9 \\
+MR-IJ normal & 99.8 & 99.8 & 99.9 & 0.0 & 0.1 \\
+MR-IJ calibrated & 94.4 & 93.1 & 93.1 & 3.0 & 3.9 \\
+MR-SE calibrated & 94.7 & 93.6 & 93.5 & 2.9 & 3.6 \\
+\bottomrule
+\end{tabular*}
+\par\medskip
+\emph{B. Mean width and signed distances from the unadjusted estimate}\par\smallskip
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrrrr@{}}
+\toprule
+Procedure & Width & $\hat\beta-L_1$ & $U_1-\hat\beta$ & $\hat\beta-L_2$ & $U_2-\hat\beta$ \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{$k=-1$}} \\
+Unadjusted & 0.58 & 0.24 & 0.24 & 0.29 & 0.29 \\
+Simultaneous & 0.74 & 0.33 & 0.33 & 0.37 & 0.37 \\
+MR-simultaneous & 0.74 & 0.31 & 0.35 & 0.35 & 0.39 \\
+MR-IJ normal & 1.1 & 0.43 & 0.48 & 0.52 & 0.57 \\
+MR-IJ calibrated & 0.60 & 0.23 & 0.27 & 0.29 & 0.32 \\
+MR-SE calibrated & 0.61 & 0.23 & 0.28 & 0.28 & 0.33 \\
+\addlinespace[3pt]
+\multicolumn{6}{@{}l}{\emph{$k=0$}} \\
+Unadjusted & 0.62 & 0.26 & 0.26 & 0.31 & 0.31 \\
+Simultaneous & 0.79 & 0.35 & 0.35 & 0.39 & 0.39 \\
+MR-simultaneous & 0.79 & 0.32 & 0.38 & 0.37 & 0.42 \\
+MR-IJ normal & 1.1 & 0.43 & 0.48 & 0.52 & 0.57 \\
+MR-IJ calibrated & 0.62 & 0.24 & 0.28 & 0.29 & 0.33 \\
+MR-SE calibrated & 0.64 & 0.24 & 0.30 & 0.29 & 0.35 \\
+\addlinespace[3pt]
+\multicolumn{6}{@{}l}{\emph{$k=+1$}} \\
+Unadjusted & 0.58 & 0.24 & 0.24 & 0.29 & 0.29 \\
+Simultaneous & 0.73 & 0.33 & 0.33 & 0.37 & 0.37 \\
+MR-simultaneous & 0.73 & 0.31 & 0.35 & 0.35 & 0.39 \\
+MR-IJ normal & 1.1 & 0.43 & 0.47 & 0.51 & 0.55 \\
+MR-IJ calibrated & 0.59 & 0.23 & 0.26 & 0.28 & 0.31 \\
+MR-SE calibrated & 0.60 & 0.23 & 0.27 & 0.28 & 0.32 \\
+\bottomrule
+\end{tabular*}
+\par\smallskip
+\fontsize{8}{9.6}\selectfont $C_L$ and $C_U$ are coverage of the separate one-sided 95\% limits $L_1$ and $U_1$. $C_2$ is coverage of the two-sided 95\% interval $[L_2,U_2]$; $E_L=100\Pr(L_2>\beta)$ and $E_U=100\Pr(U_2<\beta)$ are its two tail errors. Here $\beta$ and $\hat\beta$ denote the population coefficient and unadjusted estimate for the induced complement. All probabilities condition on identification and the availability of the specified interval. Width is $U_2-L_2$. Distances are computed within trial from the induced complement's unadjusted estimate, and all quantities in panel B are in log-hazard-ratio units. Percentages have one decimal and effect-scale summaries have two significant digits. Rounding can obscure the exact identity $C_2+E_L+E_U=100$.
+\end{minipage}
+\end{table}
+
+
+\clearpage
+
+## S6. GBSG-based simulation {.unnumbered #sec-supp-gbsg}
+
+### S6.1. Estimation and population-reference precision {.unnumbered}
+
+*Candidate cuts.* A variable with at least four distinct observed values was treated as continuous. Empirical quantiles used linear interpolation (R type 7). The continuous cutpoints described in Section 5.1 were rounded to one decimal place and used the relation $x\le c$. For a variable with fewer than four distinct values the basic indicator was $x=1$. The three forced conditions were menopausal status coded 0, estrogen receptor $\le 0$ and progesterone receptor $\le 0$.
+
+For each continuous variable, the search grouped consecutive unprotected cutpoints with the same inequality when their spacing was at most one sample standard deviation divided by $\sqrt n$. It replaced each group by the mean of its distinct cutpoints rounded to the nearest integer (half away from zero) only if this moved at most 25 of the 500 subjects relative to every member. The forced conditions were protected. The search dropped constant indicators, enumerated both directions, and required each constituent condition to include at least 2.5% of subjects. Starting from the full trial, each successive condition had to remove more than five subjects, and the final subgroup had to contain more than 60. When two expressions selected exactly the same subjects, the first in the enumeration was retained.
+
+Each selected rule and its complement define reference coefficients in the configuration's fixed population. Cox fits pool observations across outcome frames, using the saved clinical cutpoints.
+
+For $F$ frames, write $\widehat\beta_{(-f)}$ for the pooled coefficient after omitting frame $f$, and $\overline\beta_{(-\cdot)}$ for their mean. The delete-one-frame jackknife standard error satisfies
+$$
+s_{\mathrm{JK}}^2=\frac{F-1}{F}\sum_{f=1}^F
+\bigl(\widehat\beta_{(-f)}-\overline\beta_{(-\cdot)}\bigr)^2.
+$$
+
+Precision uses the half-width $t_{F-1,0.975}s_{\mathrm{JK}}$ and the change from the preceding frame count. Every rule uses 32 frames, regardless of earlier precision. All 2,074 reference coefficients across 539 h10 and 498 h15 rules were finite.
+
+Table S7 gives point-estimation accuracy and precision flags. The largest change in coverage was 0.74 percentage points from 16 to 32 frames and 1.03 points from 8 to 32; the corresponding maxima for the calibrated procedures were 0.44 and 0.59 points. Trial Monte Carlo SEs do not include uncertainty in the estimated population references.
+
+\begin{table}[H]
+\centering
+\begin{minipage}{\linewidth}
+\setstretch{1}
+\fontsize{9}{10.8}\selectfont
+\hypertarget{gbsg-precision-table}{}\emph{Table S7. GBSG-based simulation: estimation and reference precision.}\par\smallskip
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.05}
+\emph{A. Bias (Monte Carlo SE) and root mean squared error}\par\smallskip
+\begin{tabular*}{\linewidth}{@{}ll@{\extracolsep{\fill}}rrrr@{}}
+\toprule
+& & \multicolumn{2}{c}{Bias} & \multicolumn{2}{c}{RMSE} \\
+\cmidrule(lr){3-4}\cmidrule(l){5-6}
+Setting & Target & Unadjusted & MR & Unadjusted & MR \\
+\midrule
+h10 & Subgroup & 0.807 (0.0079) & 0.268 (0.0093) & 0.833 & 0.361 \\
+h10 & Complement & -0.0888 (0.0051) & -0.0144 (0.0054) & 0.161 & 0.142 \\
+h15 & Subgroup & 0.576 (0.011) & 0.0882 (0.012) & 0.656 & 0.359 \\
+h15 & Complement & -0.0827 (0.0044) & -0.0138 (0.0046) & 0.155 & 0.138 \\
+\bottomrule
+\end{tabular*}
+\par\medskip\emph{B. Population-reference precision at 32 frames}\par\smallskip
+\begin{tabular*}{\linewidth}{@{}ll@{\extracolsep{\fill}}rrr@{}}
+\toprule
+Setting & Target & Distinct rules & Flagged rules (\%) & Flagged trials (\%) \\
+\midrule
+h10 & Subgroup & 539 & 195 (36.2) & 262/677 (38.7) \\
+h10 & Complement & 539 & 0 (0.0) & 0/677 (0.0) \\
+h15 & Subgroup & 498 & 283 (56.8) & 618/904 (68.4) \\
+h15 & Complement & 498 & 27 (5.4) & 33/904 (3.7) \\
+\bottomrule
+\end{tabular*}
+\par\medskip\emph{C. Changes when increasing population frames from 16 to 32}\par\smallskip
+\begin{tabular*}{\linewidth}{@{}ll@{\extracolsep{\fill}}rr@{}}
+\toprule
+Setting & Target & Bias change & Largest coverage change (points) \\
+\midrule
+h10 & Subgroup & +0.0013 & 0.74 \\
+h10 & Complement & +0.000904 & 0.30 \\
+h15 & Subgroup & +0.00622 & 0.66 \\
+h15 & Complement & +0.00366 & 0.55 \\
+\bottomrule
+\end{tabular*}
+\par\smallskip\fontsize{8}{9.6}\selectfont Panel A uses estimation errors relative to the 32-frame coefficient of each selected rule or its complement, conditional on identification. Bias and RMSE are in log-hazard-ratio units. Monte Carlo SEs quantify variation across trials relative to these estimated references. Panel B counts a reference as flagged if its absolute 16-to-32-frame change is at least 0.005 or its 95\% jackknife half-width is at least 0.01. All 2,074 final reference coefficients were finite; all 505 flags concern precision, and all were retained. The trial counts weight rules by their selection frequency. Panel C compares the same trials and endpoints using the two reference refinements; its last column is the largest absolute change among the six procedures and three coverage measures. These changes do not bound remaining reference error.
+\end{minipage}
+\end{table}
+
+
+### S6.2. Interval performance {.unnumbered}
+
+Tables S8 and S9 give complete interval results. The observed MR calculation retained 3,831--5,000 of its 5,000 perturbations; 760--1,000 first-level calibration perturbations were successful. Each successful first-level perturbation had at least 2,893 usable second-level perturbations. All recorded first-level successes supplied finite calibration statistics for both studentizers. Every interval was available on each observed identification.
+
+Across successful first-level perturbations, the selected identity changed in 79.8\% of h10 and 74.7\% of h15 perturbations. The mean IJ-to-ordinary scale ratios were 1.19 and 1.23 for the selected subgroup, and 1.83 and 1.85 for its complement. These selected-subgroup calculations are far from the stable-selection limit in Section 4; that limit does not explain their coverage by itself.
+
+\begin{table}[H]
+\centering
+\begin{minipage}{\linewidth}
+\setstretch{1}
+\fontsize{9}{10.8}\selectfont
+\hypertarget{gbsg-selected-table}{}\emph{Table S8. GBSG-based simulation: selected subgroup.}\par\smallskip
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.05}
+\emph{A. Coverage and two-sided tail errors (\%), with Monte Carlo SEs}\par\smallskip
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrrrr@{}}
+\toprule
+Procedure & $C_L$ & $C_U$ & $C_2$ & $E_L$ & $E_U$ \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{h10}} \\
+Unadjusted & 5.3 (0.9) & 100.0 (0.0) & 12.7 (1.3) & 87.3 (1.3) & 0.0 (0.0) \\
+Simultaneous & 95.4 (0.8) & 100.0 (0.0) & 98.5 (0.5) & 1.5 (0.5) & 0.0 (0.0) \\
+MR-simultaneous & 100.0 (0.0) & 100.0 (0.0) & 100.0 (0.0) & 0.0 (0.0) & 0.0 (0.0) \\
+MR-IJ normal & 94.8 (0.9) & 100.0 (0.0) & 98.4 (0.5) & 1.6 (0.5) & 0.0 (0.0) \\
+MR-IJ calibrated & 87.4 (1.3) & 99.6 (0.3) & 92.6 (1.0) & 7.2 (1.0) & 0.1 (0.1) \\
+MR-SE calibrated & 92.6 (1.0) & 99.6 (0.3) & 96.2 (0.7) & 3.7 (0.7) & 0.1 (0.1) \\
+\addlinespace[3pt]
+\multicolumn{6}{@{}l}{\emph{h15}} \\
+Unadjusted & 40.6 (1.6) & 100.0 (0.0) & 51.5 (1.7) & 48.5 (1.7) & 0.0 (0.0) \\
+Simultaneous & 97.9 (0.5) & 100.0 (0.0) & 98.6 (0.4) & 1.4 (0.4) & 0.0 (0.0) \\
+MR-simultaneous & 99.9 (0.1) & 100.0 (0.0) & 100.0 (0.0) & 0.0 (0.0) & 0.0 (0.0) \\
+MR-IJ normal & 97.2 (0.5) & 96.8 (0.6) & 97.1 (0.6) & 1.3 (0.4) & 1.5 (0.4) \\
+MR-IJ calibrated & 91.2 (0.9) & 90.2 (1.0) & 89.6 (1.0) & 4.5 (0.7) & 5.9 (0.8) \\
+MR-SE calibrated & 94.5 (0.8) & 91.2 (0.9) & 91.8 (0.9) & 2.5 (0.5) & 5.6 (0.8) \\
+\bottomrule
+\end{tabular*}
+\par\medskip\emph{B. Mean width and signed distances from the unadjusted estimate}\par\smallskip
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrrrr@{}}
+\toprule
+Procedure & Width (SE) & $\hat\beta-L_1$ & $U_1-\hat\beta$ & $\hat\beta-L_2$ & $U_2-\hat\beta$ \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{h10}} \\
+Unadjusted & 1.25 (0.0068) & 0.526 & 0.526 & 0.627 & 0.627 \\
+Simultaneous & 2.38 (0.013) & 1.12 & 1.12 & 1.19 & 1.19 \\
+MR-simultaneous & 2.38 (0.013) & 1.66 & 0.581 & 1.73 & 0.650 \\
+MR-IJ normal & 1.49 (0.0087) & 1.17 & 0.0877 & 1.29 & 0.208 \\
+MR-IJ calibrated & 1.10 (0.0057) & 1.06 & -0.126 & 1.14 & -0.0360 \\
+MR-SE calibrated & 1.21 (0.0064) & 1.13 & -0.116 & 1.24 & -0.0304 \\
+\addlinespace[3pt]
+\multicolumn{6}{@{}l}{\emph{h15}} \\
+Unadjusted & 1.22 (0.005) & 0.510 & 0.510 & 0.608 & 0.608 \\
+Simultaneous & 2.31 (0.0095) & 1.09 & 1.09 & 1.15 & 1.15 \\
+MR-simultaneous & 2.31 (0.0095) & 1.57 & 0.600 & 1.64 & 0.667 \\
+MR-IJ normal & 1.49 (0.0072) & 1.11 & 0.138 & 1.23 & 0.258 \\
+MR-IJ calibrated & 1.15 (0.0054) & 0.995 & -0.0261 & 1.08 & 0.0705 \\
+MR-SE calibrated & 1.23 (0.0053) & 1.06 & -0.0252 & 1.16 & 0.0660 \\
+\bottomrule
+\end{tabular*}
+\par\smallskip\fontsize{8}{9.6}\selectfont $C_L$ and $C_U$ are coverage of the separate one-sided 95\% bounds; $C_2$ is two-sided 95\% coverage. The two-sided tail errors are $E_L=100\Pr(L_2>\beta)$ and $E_U=100\Pr(U_2<\beta)$. Parentheses give empirical Monte Carlo SEs, in percentage points in panel A and log-hazard-ratio units for width. A zero empirical SE means no observed variation; it does not establish zero error probability. All denominators are 677 in h10 and 904 in h15. All estimated references and precision flags are retained. In panel B, $\hat\beta$ is the unadjusted coefficient for this target, width is $U_2-L_2$, and distances are signed trial-specific quantities averaged over identifications. Negative distances are permitted. Effect-scale entries have three significant digits. Rounding can obscure $C_2+E_L+E_U=100$.
+\end{minipage}
+\end{table}
+
+
+\clearpage
+
+\begin{table}[H]
+\centering
+\begin{minipage}{\linewidth}
+\setstretch{1}
+\fontsize{9}{10.8}\selectfont
+\hypertarget{gbsg-complement-table}{}\emph{Table S9. GBSG-based simulation: induced complement.}\par\smallskip
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.05}
+\emph{A. Coverage and two-sided tail errors (\%), with Monte Carlo SEs}\par\smallskip
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrrrr@{}}
+\toprule
+Procedure & $C_L$ & $C_U$ & $C_2$ & $E_L$ & $E_U$ \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{h10}} \\
+Unadjusted & 98.8 (0.4) & 86.4 (1.3) & 92.9 (1.0) & 0.6 (0.3) & 6.5 (0.9) \\
+Simultaneous & 100.0 (0.0) & 99.1 (0.4) & 99.7 (0.2) & 0.0 (0.0) & 0.3 (0.2) \\
+MR-simultaneous & 100.0 (0.0) & 99.9 (0.1) & 99.9 (0.1) & 0.0 (0.0) & 0.1 (0.1) \\
+MR-IJ normal & 100.0 (0.0) & 99.3 (0.3) & 100.0 (0.0) & 0.0 (0.0) & 0.0 (0.0) \\
+MR-IJ calibrated & 95.9 (0.8) & 94.5 (0.9) & 94.1 (0.9) & 2.8 (0.6) & 3.1 (0.7) \\
+MR-SE calibrated & 95.6 (0.8) & 94.7 (0.9) & 94.8 (0.9) & 2.7 (0.6) & 2.5 (0.6) \\
+\addlinespace[3pt]
+\multicolumn{6}{@{}l}{\emph{h15}} \\
+Unadjusted & 99.1 (0.3) & 87.1 (1.1) & 91.8 (0.9) & 0.1 (0.1) & 8.1 (0.9) \\
+Simultaneous & 100.0 (0.0) & 99.9 (0.1) & 100.0 (0.0) & 0.0 (0.0) & 0.0 (0.0) \\
+MR-simultaneous & 100.0 (0.0) & 100.0 (0.0) & 100.0 (0.0) & 0.0 (0.0) & 0.0 (0.0) \\
+MR-IJ normal & 100.0 (0.0) & 100.0 (0.0) & 100.0 (0.0) & 0.0 (0.0) & 0.0 (0.0) \\
+MR-IJ calibrated & 95.1 (0.7) & 93.5 (0.8) & 94.4 (0.8) & 2.3 (0.5) & 3.3 (0.6) \\
+MR-SE calibrated & 95.4 (0.7) & 93.8 (0.8) & 94.5 (0.8) & 2.4 (0.5) & 3.1 (0.6) \\
+\bottomrule
+\end{tabular*}
+\par\medskip\emph{B. Mean width and signed distances from the unadjusted estimate}\par\smallskip
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrrrr@{}}
+\toprule
+Procedure & Width (SE) & $\hat\beta-L_1$ & $U_1-\hat\beta$ & $\hat\beta-L_2$ & $U_2-\hat\beta$ \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{h10}} \\
+Unadjusted & 0.547 (0.00091) & 0.230 & 0.230 & 0.274 & 0.274 \\
+Simultaneous & 0.956 (0.0017) & 0.443 & 0.443 & 0.478 & 0.478 \\
+MR-simultaneous & 0.956 (0.0017) & 0.368 & 0.517 & 0.403 & 0.552 \\
+MR-IJ normal & 1.00 (0.0014) & 0.347 & 0.495 & 0.427 & 0.576 \\
+MR-IJ calibrated & 0.535 (0.0011) & 0.137 & 0.311 & 0.180 & 0.355 \\
+MR-SE calibrated & 0.546 (0.0011) & 0.142 & 0.316 & 0.186 & 0.360 \\
+\addlinespace[3pt]
+\multicolumn{6}{@{}l}{\emph{h15}} \\
+Unadjusted & 0.545 (0.00065) & 0.229 & 0.229 & 0.273 & 0.273 \\
+Simultaneous & 0.953 (0.0012) & 0.441 & 0.442 & 0.476 & 0.476 \\
+MR-simultaneous & 0.953 (0.0012) & 0.372 & 0.511 & 0.407 & 0.545 \\
+MR-IJ normal & 1.01 (0.0013) & 0.355 & 0.493 & 0.436 & 0.574 \\
+MR-IJ calibrated & 0.538 (0.001) & 0.148 & 0.304 & 0.191 & 0.348 \\
+MR-SE calibrated & 0.545 (0.00086) & 0.150 & 0.307 & 0.194 & 0.351 \\
+\bottomrule
+\end{tabular*}
+\par\smallskip\fontsize{8}{9.6}\selectfont $C_L$ and $C_U$ are coverage of the separate one-sided 95\% bounds; $C_2$ is two-sided 95\% coverage. The two-sided tail errors are $E_L=100\Pr(L_2>\beta)$ and $E_U=100\Pr(U_2<\beta)$. Parentheses give empirical Monte Carlo SEs, in percentage points in panel A and log-hazard-ratio units for width. A zero empirical SE means no observed variation; it does not establish zero error probability. All denominators are 677 in h10 and 904 in h15. All estimated references and precision flags are retained. In panel B, $\hat\beta$ is the unadjusted coefficient for this target, width is $U_2-L_2$, and distances are signed trial-specific quantities averaged over identifications. Negative distances are permitted. Effect-scale entries have three significant digits. Rounding can obscure $C_2+E_L+E_U=100$.
+\end{minipage}
+\end{table}
+
+
+## S7. Learner selection and clinical-effect inference {.unnumbered #sec-supp-learners}
+
+### S7.1. What varies across datasets and within resampling {.unnumbered #sec-supp-learners-scope}
+
+The continuous-outcome comparison used 400 subjects in the four baseline strata of Section 2, balanced treatment within strata and Gaussian outcome variance 100. Positive treated-minus-control differences represented harm in this experiment. DINA and GRF analyzed the same 10,000 datasets at each gap. Each fitted analysis estimated subject-level influences and used 2,000 observed, 500 first-level and 500 shared inner draws. The minimum candidate size was 60 and the clinical effect floor was zero. DINA's qualified rules could include the full cohort, whose complement is empty. GRF's frontier contained no full-cohort rule. The targets share the selected identity but can differ in availability.
+
+The DINA reference conditions on the covariates, treatment assignments and two folds of the first dataset at each gap. With this design, the clinical coefficients and four discovery contrasts are jointly Gaussian linear functions of the outcomes. Those functions include the training outcomes used to fit offsets for the held-out fold. Discovery qualification varies across outer sampling states. Within each state the qualifying family is held fixed while MR reapplies the clinical floor and reranks the candidates. This specified-covariance reference (generating covariance; theoretical benchmark) gives the ideal MR-SE calibrated lower bound. An additional calculation integrated over the fitted heteroskedasticity-consistent (HC3) covariance for the unadjusted interval only.
+
+For GRF, the fitted treatment-effect prediction cancels in the balanced action-score contrast, but subject-specific out-of-bag outcome predictions can still affect the global discovery decision. The reference calculation includes the clinical floor and clinical ranking and omits that global gate. The fitted trials apply the native gate. For both learners, the software label \texttt{maxeffCons} in the clinical-effect configuration refers to effect ranking after the learner's own qualification. Only forest search applies the forest consistency criterion.
+
+### S7.2. Lower-bound coverage for each reporting target {.unnumbered #sec-supp-learner-coverage}
+
+\begin{table}[H]
+\centering
+\begin{minipage}{\linewidth}
+\setstretch{1}
+\fontsize{9}{10.8}\selectfont
+\hypertarget{learner-lower-table}{}\emph{Table S10. MR-SE calibrated one-sided 95\% lower-bound coverage (\%) for both the selected subgroup and its complement.}\par\smallskip
+\begin{tabular*}{\linewidth}{@{}ll@{\extracolsep{\fill}}rrr@{}}
+\toprule
+Learner & Target & $k=-1$ & $k=0$ & $k=+1$ \\
+\midrule
+DINA & Selected subgroup & 94.4 / 94.3 & 94.5 / 94.6 & 94.5 / 95.0 \\
+DINA & Complement & 95.1 / 95.0 & 94.8 / 94.5 & 94.5 / 94.3 \\
+GRF & Selected subgroup & 94.4 / 94.3 & 94.5 / 94.4 & 94.5 / 94.9 \\
+GRF & Complement & 95.1 / 94.9 & 94.8 / 94.4 & 94.5 / 94.3 \\
+\bottomrule
+\end{tabular*}
+\par\smallskip\fontsize{8}{9.6}\selectfont Each pair gives Gaussian reference / fitted-trial coverage, conditional on identification and an available lower endpoint for the indicated target. Both references are theoretical benchmarks that use the generating covariance. Of 10,000 attempts per gap, the usable counts at $k=-1,0,+1$ were 10,000, 9,986 and 9,999 for DINA and 10,000, 9,994 and 10,000 for GRF, the same for both targets. The DINA reference conditions on design and folds. The GRF reference omits the global discovery gate.
+\end{minipage}
+\end{table}
+
+Reference and fitted-trial coverage differed by at most 0.5 percentage points in Table S10. At the tie, raising both DINA floors to three outcome units gave 15.9% nonselection and 93.4% selected lower-bound coverage, compared with 12.5% and 94.1% when the clinical rule used the full family. Even with the same observed winner, discovery can change which competitors enter the adjustment.
+
+At the tie, six fitted GRF trials returned no subgroup. Five also failed the clinical rule. In the sixth (trial 5,886), the clinical maximum was positive but the discovery gate vetoed selection. No such veto was found at the other two gaps. If identities and endpoints coincide on common returns, deleting that one return changes conditional coverage by at most about 0.010 percentage points in this sample. This bound concerns the recorded gate decision alone. It does not quantify errors in covariance estimation, finite-bank calibration or the law of an adaptive forest.
+
+The fixed-family OLS and six-candidate Cox experiments have Gaussian references for both calibrated procedures. For the learners, Table S10 supplies an MR-SE calibrated lower-bound reference only. Analytic MR-IJ calibrated coverage for these learners, a general adaptive-GRF gate law and general Cox or GLM learner coverage remain unresolved. The intervals in Table 4 demonstrate availability on observed data.
+
+# References {.unnumbered}
+
+::: {#refs}
+:::
