@@ -1,0 +1,32 @@
+"check","fixture","test","criterion","max_abs_diff","pass"
+"C1","table1","fs_ff_fit equals mr_exp_forest_fit (all its fields)","identical()",NA,TRUE
+"C1","table1","subgroup-only: subgroup block equal, complements NA","identical()",NA,TRUE
+"C1","table2","fs_ff_fit equals mr_exp_forest_fit (all its fields)","identical()",NA,TRUE
+"C1","table2","subgroup-only: subgroup block equal, complements NA","identical()",NA,TRUE
+"C2","table2","threshold max{c_screen, c_cons + z se} vs qnorm(.95)*se","identical()",0,TRUE
+"C2","table2","random states (2000 perturbations)","identical()",NA,TRUE
+"C2","table2","random states (2000 wide draws)","identical()",NA,TRUE
+"C2","edge","at threshold admitted; none -> NA; ties -> first","identical()",NA,TRUE
+"C2","edge","F2(i): argmax, first on ties, NA when none finite","identical()",NA,TRUE
+"C3","table1","selected index equals fs_mr_inference","identical()",NA,TRUE
+"C3","table1","MR estimate and IJ scale, both targets","all.equal(tolerance = 1e-8)",4.44089209850063e-16,TRUE
+"C3","table1","MR-IJ normal two-sided interval, selected","all.equal(tolerance = 1e-8)",0,TRUE
+"C3","table2","selected index equals fs_mr_inference","identical()",NA,TRUE
+"C3","table2","MR estimate and IJ scale, both targets","all.equal(tolerance = 1e-8)",4.5102810375397e-17,TRUE
+"C3","table2","MR-IJ normal two-sided interval, selected","all.equal(tolerance = 1e-8)",5.55111512312578e-17,TRUE
+"C4","table1","observed MR and IJ scale equal the engine's replay","identical()",NA,TRUE
+"C4","table1","MR-IJ calibrated = Nested MR calibrated IJ","identical()",NA,TRUE
+"C4","table1","MR-SE calibrated = Ordinary robust-SE MR","identical()",NA,TRUE
+"C4","table1","counts: finite roots match engine states","identical()",NA,TRUE
+"C4","table2","observed MR and IJ scale equal the engine's replay","identical()",NA,TRUE
+"C4","table2","MR-IJ calibrated = Nested MR calibrated IJ","identical()",NA,TRUE
+"C4","table2","MR-SE calibrated = Ordinary robust-SE MR","identical()",NA,TRUE
+"C4","table2","counts: finite roots match engine states","identical()",NA,TRUE
+"C5","table2","subgroup family: c_L, c_U, c_2 equal six_sim","identical()",NA,TRUE
+"C5","table2","complement family: c_L, c_U, c_2 equal six_sim","identical()",NA,TRUE
+"C5","table1","subgroup family equals six_sim; subgroup-only complement NA","identical()",NA,TRUE
+"C5","table2","MR-simultaneous endpoints = mr -/+ s c","identical()",NA,TRUE
+"C6","table2","beta -/+ z0.95 s and -/+ z0.975 s, both targets","identical()",NA,TRUE
+"C7","table1","lambda, mean root, estimate, lower bound","all.equal(tolerance = 1e-8)",0,TRUE
+"C7","table1","roots","all.equal(tolerance = 1e-8)",0,TRUE
+"C8","repo","vs 8f739e7b: only added files under R/ src/ inst/","identical()",NA,TRUE
