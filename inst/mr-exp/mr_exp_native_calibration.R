@@ -96,7 +96,7 @@ mr_exp_native_calibration <- function(df, candidates, spec, selected_members, ad
                                       effect_neighborhood=.10, include_complement=TRUE,
                                       keep_winners=FALSE, assembled=NULL, subject_id=rownames(df),
                                       strict_bank=FALSE, mr_inference_args=list(), clinical_fit=NULL,
-                                      parallel_args=NULL, selector=NULL) {
+                                      parallel_args=NULL) {
   conditioning <- "Native MR conditional on the realized learner candidate family"
   out <- list(intervals=mr_exp_native_calibration_rows(mr, NA_character_, ncol(star),
                                                        include_complement),
@@ -129,8 +129,7 @@ mr_exp_native_calibration <- function(df, candidates, spec, selected_members, ad
     return(defer("The captured family does not reproduce the native observed subgroup."))
   if (any(!is.finite(fit$beta_sub)) || any(!is.finite(fit$Psi[, seq_along(fit$labels), drop=FALSE])))
     return(defer("A native ranking coordinate lacks finite subject-level clinical contributions."))
-  if (is.null(selector))
-    selector <- mr_exp_native_learner_selector(fit, admission, mr$settings, effect_neighborhood)
+  selector <- mr_exp_native_learner_selector(fit, admission, mr$settings, effect_neighborhood)
   out$selector <- selector
   h0 <- selector(matrix(fit$beta_sub, ncol=1L))
   if (is.na(h0) || !setequal(fit$candidates[[h0]], selected_members))
