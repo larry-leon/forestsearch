@@ -7,21 +7,15 @@
 fs_ff_simultaneous(x, star, observed = NULL, selected = NULL)
 }
 \arguments{
-\item{x}{Either the output of \code{\link[=fs_ff_fit]{fs_ff_fit()}}, or a result of
-\code{\link[=mr_exp_forestsearch_ci]{mr_exp_forestsearch_ci()}} whose calibration ran (its calibration fit and
-winner, and the native MR estimates of its \code{"Original normal MR-IJ"}
-rows, are used). This is the route for analyses through the installed
-interface, which returns no simultaneous rows.}
+\item{x}{The output of \code{\link[=fs_ff_fit]{fs_ff_fit()}}.}
 
 \item{star}{n x B first-level bank of standard normal multipliers (B >= 20),
-rows aligned with the fit (for an \code{mr_exp_forestsearch_ci()} result, in
-the order of its \code{subject_id}).}
+rows aligned with the fit.}
 
-\item{observed}{For a fit \code{x}: output of \code{\link[=fs_ff_observed]{fs_ff_observed()}}, supplying the
-selected index and MR centers. Ignored for an \code{mr_exp_forestsearch_ci()}
-result.}
+\item{observed}{Output of \code{\link[=fs_ff_observed]{fs_ff_observed()}}, supplying the selected index
+and MR centers.}
 
-\item{selected}{For a fit \code{x} without \code{observed}: the selected index. Only
+\item{selected}{Without \code{observed}: the selected index. Only
 the Simultaneous rows are then available.}
 }
 \value{
