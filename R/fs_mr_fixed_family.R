@@ -4,16 +4,20 @@
 # subgroups. They implement the v15 manuscript definitions (sections 2 and 4,
 # supplement S5) under decisions D1-D7 of
 # dev/tasks/REQUIREMENTS_fs_mr_branch_2026-12-07_v03.md. Nothing here changes
-# an existing function. The two-level calculation engine these functions call
-# lives in R/fs_ff_engine.R.
+# an existing function: the private calibration engine shipped in
+# inst/mr-exp/ is reached unchanged through the environment of the exported
+# mr_exp_forestsearch_ci() closure, exactly as the package already does.
 #
 # All banks are supplied by the caller as n x B matrices of standard normal
 # subject multipliers (Gaussian multipliers, D3), rows in data order.
 # Estimates, scales and bounds are on the working coefficient scale (log for
 # ratio measures; see the fit's log_scale flag).
 
+# The private two-level engine, unchanged.
+.fs_ff_engine <- function() environment(mr_exp_forestsearch_ci)
+
 .fs_ff_bank <- function(x, name, n, minimum) {
-  mr_exp_mr_calibration_validate_bank(x, name, n, minimum)
+  .fs_ff_engine()$mr_exp_mr_calibration_validate_bank(x, name, n, minimum)
 }
 
 .fs_ff_check_fit <- function(fit) {
@@ -293,13 +297,14 @@ fs_ff_unadjusted <- function(fit, selected) {
 fs_ff_observed <- function(fit, select, observed_bank) {
   G <- .fs_ff_check_fit(fit)
   stopifnot(is.function(select))
+  E <- .fs_ff_engine()
   observed_bank <- .fs_ff_bank(observed_bank, "observed_bank", nrow(fit$Psi), 2L)
-  h <- mr_exp_replay_select(select, matrix(fit$beta_sub, ncol = 1L), G)
+  h <- E$mr_exp_replay_select(select, matrix(fit$beta_sub, ncol = 1L), G)
   out <- list(selected_index = h, selected_label = NA_character_,
               estimates = NULL, intervals = NULL, log_scale = fit$log_scale,
               state = NULL)
   if (is.na(h)) return(structure(out, class = "fs_ff_observed"))
-  state <- mr_exp_observed_replay_state(fit, select, h, observed_bank)
+  state <- E$mr_exp_observed_replay_state(fit, select, h, observed_bank)
   est <- c(fit$beta_sub[[h]], fit$beta_comp[[h]])
   ord <- c(fit$se_sub[[h]], fit$se_comp[[h]])
   pick <- function(field) vapply(c("sub", "comp"), function(x)
@@ -369,16 +374,17 @@ fs_ff_calibrate <- function(fit, select, star, inner, observed, parallel_args = 
               all(c("selected_index", "estimates") %in% names(observed)))
   h <- observed$selected_index
   if (length(h) != 1L || is.na(h)) stop("`observed` has no selected subgroup", call. = FALSE)
+  E <- .fs_ff_engine()
   n <- nrow(fit$Psi)
   star <- .fs_ff_bank(star, "star", n, 20L)
   inner <- .fs_ff_bank(inner, "inner", n, 2L)
-  states <- mr_exp_calibration_bank(fit, star, inner, select = select,
+  states <- E$mr_exp_calibration_bank(fit, star, inner, select = select,
                                       parallel_args = parallel_args)
   probs <- c(.95, .05, .975, .025)
   qi <- lapply(list(selected = states$T_sub, complement = states$T_comp), function(x)
-    stats::setNames(vapply(probs, function(p) mr_exp_mr_calibration_quantile(x, p),
+    stats::setNames(vapply(probs, function(p) E$mr_exp_mr_calibration_quantile(x, p),
                            numeric(1)), as.character(probs)))
-  qo <- mr_exp_ordinary_quantiles(fit, states, probs)
+  qo <- E$mr_exp_ordinary_quantiles(fit, states, probs)
   est <- observed$estimates
   mr <- est$mr[match(c("selected", "complement"), est$target)]
   ij <- est$ij_se[match(c("selected", "complement"), est$target)]
@@ -388,12 +394,12 @@ fs_ff_calibrate <- function(fit, select, star, inner, observed, parallel_args = 
                 mr[i] - ij[i] * q[["0.95"]], mr[i] - ij[i] * q[["0.05"]],
                 mr[i] - ij[i] * q[["0.975"]], mr[i] - ij[i] * q[["0.025"]], q[["0.95"]])
   }))
-  ord <- mr_exp_ordinary_limits(fit, h, mr, qo)
+  ord <- E$mr_exp_ordinary_limits(fit, h, mr, qo)
   scales <- sqrt(colSums(fit$Psi^2))[h + c(0L, G)]
   rows_ord <- .fs_ff_rows(ord$target, "MR-SE calibrated", mr, scales,
     ord$lower_95, ord$upper_95, ord$lower_95_two_sided, ord$upper_95_two_sided,
     c(qo$selected[["0.95"]], qo$complement[["0.95"]]))
-  roots <- mr_exp_ordinary_roots(fit, states)
+  roots <- E$mr_exp_ordinary_roots(fit, states)
   counts <- data.frame(target = c("selected", "complement"),
     first_level_draws = ncol(star), inner_draws = ncol(inner),
     parents_with_winner = sum(!is.na(states$selected_index)),
@@ -427,12 +433,18 @@ fs_ff_calibrate <- function(fit, select, star, inner, observed, parallel_args = 
 #' non-finite or non-positive scale, that family's critical values are
 #' unavailable; the other family is evaluated separately.
 #'
-#' @param x The output of [fs_ff_fit()].
+#' @param x Either the output of [fs_ff_fit()], or a result of
+#'   [mr_exp_forestsearch_ci()] whose calibration ran (its calibration fit and
+#'   winner, and the native MR estimates of its `"Original normal MR-IJ"`
+#'   rows, are used). This is the route for analyses through the installed
+#'   interface, which returns no simultaneous rows.
 #' @param star n x B first-level bank of standard normal multipliers (B >= 20),
-#'   rows aligned with the fit.
-#' @param observed Output of [fs_ff_observed()], supplying the selected index
-#'   and MR centers.
-#' @param selected Without `observed`: the selected index. Only
+#'   rows aligned with the fit (for an `mr_exp_forestsearch_ci()` result, in
+#'   the order of its `subject_id`).
+#' @param observed For a fit `x`: output of [fs_ff_observed()], supplying the
+#'   selected index and MR centers. Ignored for an `mr_exp_forestsearch_ci()`
+#'   result.
+#' @param selected For a fit `x` without `observed`: the selected index. Only
 #'   the Simultaneous rows are then available.
 #' @return A list of class `fs_ff_simultaneous` with `critical` (one row per
 #'   family: `c_L`, `c_U`, `c_2`, `available`), `intervals` (`"Simultaneous"`
@@ -440,16 +452,34 @@ fs_ff_calibrate <- function(fit, select, star, inner, observed, parallel_args = 
 #' @export
 fs_ff_simultaneous <- function(x, star, observed = NULL, selected = NULL) {
   mr <- c(NA_real_, NA_real_)
-  fit <- x
-  if (!is.null(observed)) {
-    selected <- observed$selected_index
-    est <- observed$estimates
-    if (!is.null(est)) mr <- est$mr[match(c("selected", "complement"), est$target)]
+  if (inherits(x, "mr_exp_calibration")) {
+    cal <- x$calibration
+    if (is.null(cal$fit) || is.null(cal$winner) || is.na(cal$winner))
+      stop("The mr_exp_forestsearch_ci() result has no calibration fit or winner",
+           call. = FALSE)
+    fit <- cal$fit
+    selected <- cal$winner
+    # The native two-term MR estimate on the working scale; the calibration
+    # verifies it against its observed-bank replay when one is available.
+    iv <- x$intervals
+    if (!is.null(iv)) {
+      row <- function(tg) which(iv$target == tg & iv$method == "Original normal MR-IJ")
+      mr <- vapply(c("selected", "complement"), function(tg)
+        if (length(row(tg)) == 1L) as.numeric(iv$estimate[row(tg)]) else NA_real_,
+        numeric(1), USE.NAMES = FALSE)
+    }
+  } else {
+    fit <- x
+    if (!is.null(observed)) {
+      selected <- observed$selected_index
+      est <- observed$estimates
+      if (!is.null(est)) mr <- est$mr[match(c("selected", "complement"), est$target)]
+    }
   }
   G <- .fs_ff_check_fit(fit)
   stopifnot(length(selected) == 1L, !is.na(selected), selected %in% seq_len(G))
   star <- .fs_ff_bank(star, "star", nrow(fit$Psi), 20L)
-  q <- function(v, p) mr_exp_mr_calibration_quantile(v, p)
+  q <- function(v, p) .fs_ff_engine()$mr_exp_mr_calibration_quantile(v, p)
   family <- list(subgroup = seq_len(G), complement = G + seq_len(G))
   critical <- do.call(rbind, lapply(names(family), function(f) {
     psi <- fit$Psi[, family[[f]], drop = FALSE]
@@ -512,7 +542,7 @@ fs_ff_gh <- function(fit, selected, observed_bank, r = 1 / 12, n = nrow(fit$Psi)
   shift <- lambda * (beta_h - fit$beta_sub[use])
   roots <- apply(D - shift, 2, max)
   adj <- mean(roots)
-  q95 <- mr_exp_mr_calibration_quantile(roots, 0.95)
+  q95 <- .fs_ff_engine()$mr_exp_mr_calibration_quantile(roots, 0.95)
   structure(list(lambda = lambda, roots = roots, adjustment = adj,
                  estimate = beta_h - adj, lower_95 = beta_h - q95,
                  quantile_95 = q95, selected_index = selected),

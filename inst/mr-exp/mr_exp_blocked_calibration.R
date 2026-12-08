@@ -1,45 +1,3 @@
-# Calculation engine of the fixed-family MR functions (fs_ff_*).
-#
-# The twelve functions below were moved unchanged from the experimental
-# engine modules of commit d7273caf (installed package directory, since removed):
-#   mr_exp_mr_calibration.R      mr_exp_mr_calibration_validate_bank,
-#                                mr_exp_mr_calibration_quantile
-#   mr_exp_blocked_calibration.R mr_exp_block_ij, mr_exp_replay_coordinates,
-#                                mr_exp_replay_select, mr_exp_calibration_bank,
-#                                mr_exp_dispatch_calibration,
-#                                mr_exp_calibration_parents,
-#                                mr_exp_ordinary_roots,
-#                                mr_exp_ordinary_quantiles,
-#                                mr_exp_ordinary_limits
-#   mr_exp_forest_identifier.R   mr_exp_observed_replay_state
-# Formals and bodies are identical to d7273caf, with one exception: the
-# parallel worker in mr_exp_dispatch_calibration() takes
-# mr_exp_calibration_parents from the forestsearch namespace instead of from
-# the environment of the removed experimental interface. The names are kept
-# so that identity with d7273caf can be checked (TASK_fs_exact_forest_replay_v02,
-# Gate G1.1). Internal; not exported.
-
-#' @importFrom utils getFromNamespace
-#' @noRd
-NULL
-
-mr_exp_mr_calibration_validate_bank <- function(x, name, n, minimum) {
-  if (!is.matrix(x) || !is.numeric(x) || nrow(x) != n ||
-      ncol(x) < minimum || any(!is.finite(x))) {
-    stop(sprintf("`%s` must be a finite numeric matrix with %d rows and >= %d columns",
-                 name, n, minimum), call. = FALSE)
-  }
-  storage.mode(x) <- "double"
-  x
-}
-
-mr_exp_mr_calibration_quantile <- function(x, p) {
-  x <- x[is.finite(x)]
-  if (!length(x) || length(p) != 1L || is.na(p) || p < 0 || p > 1)
-    return(NA_real_)
-  unname(stats::quantile(x, probs = p, type = 1, names = FALSE))
-}
-
 # Finite-bank IJ for one block. Each column contains one target's original
 # two-term residual, with NA for draws excluded by that target's usable set.
 mr_exp_block_ij <- function(xi, residual, fallback_se) {
@@ -184,7 +142,7 @@ mr_exp_dispatch_calibration <- function(outer, shared, parallel_args) {
   jobs <- lapply(groups, function(ix) list(index=ix, outer=outer[,ix,drop=FALSE]))
   parts <- doFuture::`%dofuture%`(
     foreach::foreach(job=jobs, .options.future=list(globals="shared", seed=FALSE)), {
-      calculate <- utils::getFromNamespace("mr_exp_calibration_parents", "forestsearch")
+      calculate <- environment(forestsearch::mr_exp_forestsearch_ci)$mr_exp_calibration_parents
       list(index=job$index, pid=Sys.getpid(),
            states=do.call(calculate, c(list(outer=job$outer), shared)))
     })
@@ -317,48 +275,4 @@ mr_exp_ordinary_limits <- function(fit,h,mr,q) {
     data.frame(target=names(q)[i],method="Ordinary robust-SE MR",
       lower_95=v[1],upper_95=v[2],lower_95_two_sided=v[3],upper_95_two_sided=v[4])
   }) |> do.call(what=rbind)
-}
-
-
-# The native observation allows zero or one usable draw. Calibration parents
-# retain the separate two-usable-inner-draw rule in mr_exp_calibration_bank().
-mr_exp_observed_replay_state <- function(fit, selector, h, observed_bank,
-                                         discovery=NULL, keep_winners=FALSE,
-                                         record_selection=FALSE) {
-  n <- nrow(fit$Psi)
-  G <- length(fit$beta_sub)
-  observed <- mr_exp_calibration_bank(fit,matrix(0,n,1),observed_bank,
-                                      select=selector,record_selection=record_selection,
-                                      discovery=discovery,keep_winners=TRUE)
-  # The blocked calibration-state contract requires two usable inner draws.
-  # At the observation, retain the package's separate finite-bank convention:
-  # one usable draw still defines the two means; zero usable complement draws
-  # leave a fitted complement at its unadjusted center with Wald fallback.
-  if(any(c(observed$n_inner_sub,observed$n_inner_comp)<2L)) {
-    native <- asNamespace("forestsearch")
-    increments <- crossprod(fit$Psi,observed_bank)
-    winners <- attr(observed, "inner_winners")[,1L]
-    for(j in 1:2) {
-      suffix <- c("sub","comp")[j]
-      if(observed[[paste0("n_inner_",suffix)]]>=2L) next
-      offset <- (j-1L)*G
-      id <- h+offset
-      if(!is.finite(c(fit$beta_sub,fit$beta_comp)[id])) next
-      selected <- increments[cbind(winners+offset,seq_along(winners))]
-      fixed <- increments[id,]
-      ok <- which(is.finite(selected) & is.finite(fixed))
-      a <- mean(selected[ok]); b <- mean(fixed[ok])
-      observed[[paste0("bias_",suffix,"_selection")]] <- a
-      observed[[paste0("bias_",suffix,"_fixed")]] <- b
-      observed[[paste0("mr_",suffix)]] <- if(length(ok)) c(fit$beta_sub,fit$beta_comp)[id]-a-b else
-        if(j==2L) fit$beta_comp[h] else NA_real_
-      ij <- native$.fs_mr_ij_var(observed_bank,a+b-selected-fixed,ok)
-      v <- native$.fs_mr_se_from_ij(ij,c(fit$se_sub,fit$se_comp)[id])
-      observed[[paste0("ij_",suffix,"_used")]] <- v$var
-      observed[[paste0("ij_",suffix,"_se")]] <- v$se
-      observed[[paste0("ij_",suffix,"_source")]] <- v$source
-    }
-  }
-  if (!keep_winners) attr(observed, "inner_winners") <- NULL
-  observed
 }
