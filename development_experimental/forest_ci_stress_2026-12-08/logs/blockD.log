@@ -1,0 +1,22 @@
+[2026-12-09 00:44:14] D1/D3 done
+[2026-12-09 00:46:33] D2 1 workers done
+[2026-12-09 00:51:37] D2 8 workers done
+[2026-12-09 01:03:23] D2 30 workers done
+          check                  variant  runs identical same_members errors
+         <char>                   <char> <int>     <int>        <int>  <int>
+1:    D1 repeat           run 2 vs run 1    30        30           30      0
+2: D3 row order            permutation 1    30         0           30      0
+3: D3 row order            permutation 2    30         0           30      0
+4: D3 row order            permutation 3    30         0           30      0
+5:   D2 workers  1 workers vs sequential    30        30           30      0
+6:   D2 workers  8 workers vs sequential    30        30           30      0
+7:   D2 workers 30 workers vs sequential    30        30           30      0
+        max_abs      max_rel
+          <num>        <num>
+1: 0.000000e+00         -Inf
+2: 1.554312e-15 9.151992e-14
+3: 1.332268e-15 1.915091e-13
+4: 1.554312e-15 6.374410e-14
+5: 0.000000e+00         -Inf
+6: 0.000000e+00         -Inf
+7: 0.000000e+00         -Inf

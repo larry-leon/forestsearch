@@ -1,0 +1,197 @@
+Expected behaviour written before any case runs.
+   case
+1    E1
+2    E1
+3    E1
+4    E1
+5   E10
+6   E10
+7   E11
+8   E11
+9   E12
+10  E12
+11  E12
+12  E12
+13   E2
+14   E3
+15   E5
+16   E4
+17   E5
+18   E6
+19   E7
+20   E7
+21   E7
+22   E7
+23   E7
+24   E7
+25   E7
+26   E7
+27   E7
+28   E7
+29   E8
+30   E8
+31   E8
+32   E8
+33   E8
+34   E8
+35   E8
+36   E8
+37   E8
+38   E8
+39   E9
+40  E9b
+41  E9b
+42  E9b
+43  E9b
+44  E9b
+45  E9b
+46  E9b
+47  E9b
+48  E9b
+                                                                                                     variant
+1                                                                   a GBSG hr.threshold = hr.consistency = 3
+2                                                                 b constructed null data, hr.threshold 1.25
+3                                                                          c GBSG pconsistency.threshold = 1
+4                                               d GBSG hr.consistency = 50 (gate closed; above hr.threshold)
+5                                     a monotone-likelihood block (all treated events before control events)
+6                                             b status 5 (existence: treated arm with no events, d1.min = 0)
+7                                                                   a outside block h: no control-arm events
+8                                                                   b outside block h: no treated-arm events
+9                                                      constructed n = 160, n.min 5, d0/d1.min 1, pcons 0.90
+10                                                     constructed n = 160, n.min 5, d0/d1.min 1, pcons 0.50
+11                                                                     GBSG n.min 5, d0/d1.min 2, pcons 0.90
+12                                                                     GBSG n.min 5, d0/d1.min 2, pcons 0.50
+13                                                  constructed, data seed 1 (first with exactly one passer)
+14                                                                                   GBSG + grade3b = grade3
+15                                                     a duplicated column: identical perturbed coefficients
+16                                                                           replicated outcome blocks a / b
+17                                               b forced exact tie between different memberships (E4 a / b)
+18 GBSG + boundary columns (n.min 60/61, d0 9/10, d1 9/10, rmin 5/6, minp = 18/686: prevalence 17/18 of 686)
+19                                                               covariate with missing values (nodes, 5 NA)
+20                                                                                            meno as factor
+21                                                                            grade3 as integer, age integer
+22                                                                                         grade3 as logical
+23                                                                                      treatment as integer
+24                                                                             treatment as numeric (double)
+25                                                                                non-sequential numeric IDs
+26                                                                                             character IDs
+27                                                                                       rows sorted by time
+28                                                                                            duplicated IDs
+29                                                               minimum banks observed 2, outer 20, inner 2
+30                                                            row names in the wrong subject order: observed
+31                                                                row names in the wrong subject order: star
+32                                                               row names in the wrong subject order: inner
+33                                                                           non-finite entry (NA): observed
+34                                                                          non-finite entry (Inf): observed
+35                                                                               non-finite entry (NA): star
+36                                                                              non-finite entry (Inf): star
+37                                                                              non-finite entry (NA): inner
+38                                                                             non-finite entry (Inf): inner
+39                                                         22 single settings and 229 pairs (+ m1 / pcons 0)
+40                                                                                   n.min = NULL (adaptive)
+41                                                                                            is.RCT = FALSE
+42                                                                   ps_adjust_method = iptw (ps_method glm)
+43                                                                                      use_twostage = FALSE
+44                                                                                     collapse_cuts = FALSE
+45                                                                                   pconsistency.digits = 3
+46                                                                            effect.threshold = 1.1 (alias)
+47                                                                                                minp = 0.1
+48                                                                                                  rmin = 0
+   verdict
+1     PASS
+2     PASS
+3     PASS
+4     PASS
+5  FINDING
+6  FINDING
+7  FINDING
+8  FINDING
+9  FINDING
+10 FINDING
+11    PASS
+12    PASS
+13    PASS
+14    PASS
+15    PASS
+16    PASS
+17    PASS
+18 FINDING
+19    PASS
+20    PASS
+21    PASS
+22 FINDING
+23    PASS
+24    PASS
+25 FINDING
+26 FINDING
+27    PASS
+28    PASS
+29    PASS
+30    PASS
+31    PASS
+32    PASS
+33    PASS
+34    PASS
+35    PASS
+36    PASS
+37    PASS
+38    PASS
+39    PASS
+40    PASS
+41 FINDING
+42 FINDING
+43    PASS
+44    PASS
+45    PASS
+46 FINDING
+47    PASS
+48 FINDING
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       observed
+1                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          identified FALSE; rows available 0; reasons: The native search selected no subgroup.
+2                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 identified FALSE; family 48; reasons: The native search selected no subgroup.
+3                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        identified FALSE; admitted at zero 0; reasons: The native search selected no subgroup.
+4                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 native_refusal c2 > c1 not allowed for FS: hr.consistency = 50.00 exceeds hr.threshold = 1.00
+5                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              error missing value where TRUE/FALSE needed; block coefficient / se NA; identified NA; winner NA
+6                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         ran; status-5 combinations: 1 floor off, 1 native; assertion A passed
+7                                                                                                                                                                                                                                                                                                                                                                                                                                             ran; winner {c2} (n 210); winner's complement control-arm events 35; beta_comp 1.011, se_comp 0.1972; family complements with non-finite coefficient or scale: 1; rows available 10 of 12; reasons: Nonfinite simultaneous limit.
+8                                                                                                                                                                                                                                                                                                                                                                                                                   ran; winner {h} (n 150); winner's complement treated-arm events 0; beta_comp NA, se_comp NA; family complements with non-finite coefficient or scale: 1; rows available 6 of 12; reasons: The complement of the selected subgroup has no fitted coordinate.
+9                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            error missing value where TRUE/FALSE needed; N.x<10 can act NA; removed at zero NA; states where it acted NA of NA; winner NA; K3 disagreements NA
+10                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           error missing value where TRUE/FALSE needed; N.x<10 can act NA; removed at zero NA; states where it acted NA of NA; winner NA; K3 disagreements NA
+11                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               ran; family 1882; N.x<10 can act TRUE; removed at zero 0; states where it acted 1531 of 5000; winner {pgr <= 0} & {grade3}; K3 disagreements 0
+12                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             ran; family 1882; N.x<10 can act TRUE; removed at zero 0; states where it acted 3773 of 5000; winner !{er <= 294} & {grade3}; K3 disagreements 0
+13                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              admitted at zero 1; winner {h} (n 100); rows available 12 of 12
+14                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             winner {er <= 0} & {size <= 35} (n 61), same membership as base: TRUE; base winner {er <= 0} & {size <= 35}; dup acted at zero TRUE, at 4977 of 5000 states, changed winner at 0
+15                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 244 of 244 key-sharing pairs have identical influence columns (exact ties at every state); K3 disagreements 0 of 5000 states
+16                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 winner {a}; dup pairs 2; removal acted at zero TRUE, at 9 of 5000 states; changed the winner at 0 states; K3 disagreements 0
+17                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  5000 states; selector vs literal disagree at 0; replica b selected at 0; original a at 4998
+18                                                                                                                                                                                                                                                                                                                                                                                                                                                                     b_n60: 4 (exp 4); b_n61: 7 (exp 7); b_d0_9: 3 (exp 3); b_d0_10: 7 (exp 7); b_d1_9: 3 (exp 3); b_d1_10: 7 (exp 7); b_p17: 1 (exp 1); b_p18: 3 (exp 3); b_r1 & b_r5: 2 (exp 2); b_r1 & b_r6: 7 (exp not 2)
+19                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   ran; winner {er <= 0} & {size <= 35} (n 61); selected IDs equal base: TRUE
+20                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   ran; winner {er <= 0} & {size <= 35} (n 61); selected IDs equal base: TRUE
+21                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   ran; winner {er <= 0} & {size <= 35} (n 61); selected IDs equal base: TRUE
+22                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     mismatch The native search did not complete its candidate enumeration.; winner NA (n NA); selected IDs equal base: FALSE
+23                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   ran; winner {er <= 0} & {size <= 35} (n 61); selected IDs equal base: TRUE
+24                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   ran; winner {er <= 0} & {size <= 35} (n 61); selected IDs equal base: TRUE
+25                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  ran; winner {er <= 0} & {size <= 35} (n 61); selected IDs equal base: FALSE
+26                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  ran; winner {er <= 0} & {size <= 35} (n 61); selected IDs equal base: FALSE
+27                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   ran; winner {er <= 0} & {size <= 35} (n 61); selected IDs equal base: TRUE
+28                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            mismatch Alignment check failed: the analysis subject identifiers are not unique.
+29                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       ran; rows available 12 of 12; K5 FALSE
+30                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         error observed_bank row names differ from the analysis subject order
+31                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     error outer bank row names differ from the native analysis subject order
+32                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     error inner bank row names differ from the native analysis subject order
+33                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       error `observed_bank` must be a finite numeric matrix with 686 rows and >= 200 columns
+34                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       error `observed_bank` must be a finite numeric matrix with 686 rows and >= 200 columns
+35                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           error `outer bank` must be a finite numeric matrix with 686 rows and >= 40 columns
+36                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           error `outer bank` must be a finite numeric matrix with 686 rows and >= 40 columns
+37                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           error `inner bank` must be a finite numeric matrix with 686 rows and >= 20 columns
+38                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           error `inner bank` must be a finite numeric matrix with 686 rows and >= 20 columns
+39                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       252 of 252 refused by name with class mr_exp_forest_refusal; not: none
+40                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            ran; identified TRUE; winner {er <= 0} & {pgr <= 26}; assertions passed/passed; rows available 12
+41 error ps_method = "grf" was requested for outcome_type = "survival", but propensity-score adjustment is NOT IMPLEMENTED for survival outcomes: the score would be estimated and attached to the data, and no Cox estimation path reads it, so every estimate would be identical to ps_method = "none".\n  This value was not supplied -- ps_method defaults to "grf" when is.RCT = FALSE. Pass ps_method = "none" explicitly for an observational survival analysis.\n  For confounding control on a survival outcome, use adjust_covariates (regression/strata adjustment), which the Cox path does consume.; identified NA; winner NA; assertions NA/NA; rows available NA
+42                                                                                                        error ps_method = "glm" was requested for outcome_type = "survival", but propensity-score adjustment is NOT IMPLEMENTED for survival outcomes: the score would be estimated and attached to the data, and no Cox estimation path reads it, so every estimate would be identical to ps_method = "none".\n  Pass ps_method = "none", or use a GLM outcome_type.\n  For confounding control on a survival outcome, use adjust_covariates (regression/strata adjustment), which the Cox path does consume.; identified NA; winner NA; assertions NA/NA; rows available NA
+43                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           ran; identified TRUE; winner {er <= 0} & {size <= 35}; assertions passed/passed; rows available 12
+44                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           ran; identified TRUE; winner {er <= 0} & {size <= 35}; assertions passed/passed; rows available 12
+45                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           ran; identified TRUE; winner {er <= 0} & {size <= 35}; assertions passed/passed; rows available 12
+46                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      error effect.threshold = 1.1 and hr.threshold = 1 are two spellings of the same threshold (c1) and disagree; supply one.; identified NA; winner NA; assertions NA/NA; rows available NA
+47                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           ran; identified TRUE; winner {er <= 0} & {size <= 35}; assertions passed/passed; rows available 12
+48                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              error unused argument (rmin = 0); identified NA; winner NA; assertions NA/NA; rows available NA
