@@ -318,7 +318,7 @@ The weak points are at the edges and are of two kinds.
 - **The gate and the re-filter** cannot change a winner on any run that passes `forestsearch()`'s own argument checks (E13, O1). They remain covered only by the constructed tests of the replay fix.
 - **K3 for `m1.threshold`.** It compares the selector with the literal pipeline on the m1-filtered family (`m1_threshold = Inf` in the literal call). The literal gate over candidates the m1 filter removed was not replayed; with `pconsistency.threshold > 0` it cannot matter (E13 argument).
 - **Block D used one design point** (n = 500, 0.90 / 0.80, baseline censoring) and calibration banks of 5,000 / 1,000 / 500.
-- **Raw per-analysis outputs are not committed**: about 1.7 GB in `results/D/runs/`, and the per-analysis RDS files in `results/{A,B,C,E}/rows/`, together above 100 MB. They are listed under "Files".
+- **Raw per-analysis outputs are not committed**: about 1.7 GB in `results/D/runs/`, and the per-analysis RDS files in `results/{A,B,C,E}/rows/`, together above 100 MB. They are listed under "Files". After the run they were moved out of the repository to `~/fs_stress_raw/forest_ci_stress_2026-12-08/`, with the same layout.
 
 ## Files
 
@@ -336,4 +336,4 @@ All paths are relative to `development_experimental/forest_ci_stress_2026-12-08/
 | `results/D/` | `D_results.csv`, `D_trials.csv`, `D_excluded_fields.txt`, `D_worker_check.txt`, timing, first-run logs | yes (except `runs/`, 1.7 GB) |
 | `results/report_tables.md`, `results/tables_*.md` | Generated tables | yes |
 | `logs/` | Run logs and schedule notes | yes |
-| `results/*/rows/`, `results/*/findings/`, `results/E/cases/`, `results/D/runs/` | Raw per-analysis RDS | **no** |
+| `results/*/rows/`, `results/*/findings/`, `results/E/cases/`, `results/D/runs/` | Raw per-analysis RDS; moved to `~/fs_stress_raw/forest_ci_stress_2026-12-08/` (same layout) | **no** |
