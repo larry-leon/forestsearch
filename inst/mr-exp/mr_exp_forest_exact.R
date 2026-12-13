@@ -16,6 +16,11 @@
 #   rule, and the maxeffCons sort with its ties -- with hazard ratios and their
 #   limits moved by exp(b - b_observed) and standard errors held at their
 #   observed values.
+# * Binary outcomes (OR, RR, RD; task TASK_forestsearch_binary_exact_route_v01):
+#   the native search table is on the working coefficient scale (log-OR,
+#   log-RR, RD), so the effect and its limits move by + (b - b_observed), and
+#   the gate and the consistency rule use the native comparison-scale
+#   consistency threshold. The survival arithmetic is unchanged.
 #
 # Settings the replay cannot reproduce are refused by name. A disagreement
 # between the replay and the native search is an error of class
@@ -41,11 +46,18 @@ mr_exp_exact_check_args <- function(args, mr_inference_args) {
   if (!is.null(args$consistency_method) &&
       !identical(pick(args$consistency_method, c("resample", "split")), "resample"))
     refuse("consistency_method: the forest-search route supports consistency_method = \"resample\" only.")
-  if (!is.null(args$outcome_type) &&
-      !identical(pick(args$outcome_type, c("survival", "binary", "continuous", "count")), "survival"))
-    refuse("outcome_type: the forest-search route supports survival outcomes (Cox hazard ratio) only.")
-  if (!is.null(args$effect_measure) && !identical(args$effect_measure, "HR"))
+  outcome <- if (is.null(args$outcome_type)) "survival" else
+    pick(args$outcome_type, c("survival", "binary", "continuous", "count"))
+  if (!isTRUE(outcome %in% c("survival", "binary")))
+    refuse("outcome_type: the forest-search route supports survival outcomes (Cox hazard ratio) ",
+           "and binary outcomes (effect_measure = \"OR\", \"RR\" or \"RD\") only.")
+  if (identical(outcome, "survival") && !is.null(args$effect_measure) &&
+      !identical(args$effect_measure, "HR"))
     refuse("effect_measure: the forest-search route supports the Cox hazard ratio (effect_measure = \"HR\") only.")
+  if (identical(outcome, "binary") && !is.null(args$effect_measure) &&
+      !(length(args$effect_measure) == 1L && isTRUE(args$effect_measure %in% c("OR", "RR", "RD"))))
+    refuse("effect_measure: for binary outcomes the forest-search route supports ",
+           "effect_measure = \"OR\", \"RR\" or \"RD\" only.")
   for (flag in c("use_lasso", "use_grf", "use_dina")) {
     if (!is.null(args[[flag]]) && !identical(args[[flag]], FALSE))
       refuse(flag, ": candidates supplied by LASSO, GRF or DINA inside the forest search do not ",
@@ -194,7 +206,10 @@ mr_exp_exact_params <- function(tab, beta_obs, se, settings) {
   if (is.null(pairs)) pairs <- matrix(integer(), 0L, 2L)
   pthr <- settings$pconsistency.threshold
   digits <- settings$pconsistency.digits
-  log_hcons <- log(settings$hr.consistency)
+  # Survival: log(hr.consistency). Binary: the native comparison-scale
+  # consistency threshold (log for OR/RR, identity for RD).
+  log_hcons <- if (is.null(settings$comparison_threshold)) log(settings$hr.consistency) else
+    settings$comparison_threshold
   literal <- function(b, g) round(pmax(0, 2 * stats::pnorm((b - log_hcons) / se[g]) - 1), digits) >= pthr
   mode <- if (pthr <= 0) "all" else if (pthr > 1) "none" else "threshold"
   cut <- band <- rep(NA_real_, G)
@@ -217,7 +232,8 @@ mr_exp_exact_params <- function(tab, beta_obs, se, settings) {
        hr_consistency = settings$hr.consistency, log_hcons = log_hcons,
        pthr = pthr, digits = digits, cons_mode = mode, cons_cut = cut, cons_band = band,
        nmask = as.numeric(tab$n) >= 10, pair_i = as.integer(pairs[, 1L]),
-       pair_j = as.integer(pairs[, 2L]), tol = tol, tie_band = 1e-12)
+       pair_j = as.integer(pairs[, 2L]), tol = tol, tie_band = 1e-12,
+       additive = isTRUE(settings$additive))
 }
 
 # The vectorized rule. `beta` is G x S; returns the winner per column, or NA.
@@ -229,7 +245,10 @@ mr_exp_exact_rule <- function(beta, P, detail = FALSE) {
   S <- ncol(beta)
   ok <- is.finite(beta)
   D <- beta - P$beta_obs
-  HR <- P$hr * exp(D)
+  # Survival: hazard ratios move by exp(D). Binary: the table is on the
+  # working coefficient scale and moves by + D.
+  additive <- isTRUE(P$additive)
+  HR <- if (additive) P$hr + D else P$hr * exp(D)
   # 1. Search effect screen, strict.
   # A non-finite coefficient is never admitted. Every later mask is a
   # conjunction with `screen`, so FALSE & NA leaves no missing value.
@@ -258,12 +277,19 @@ mr_exp_exact_rule <- function(beta, P, detail = FALSE) {
         e[is.na(e)] <- is.na(x[is.na(e)]) & is.na(y[is.na(e)])
         e
       }
-      ei <- exp(D[pi, , drop = FALSE])
-      ej <- exp(D[pj, , drop = FALSE])
       hi <- HR[pi, , drop = FALSE]
       hj <- HR[pj, , drop = FALSE]
-      same <- both & key_equal(hi, hj) & key_equal(P$lo[pi] * ei, P$lo[pj] * ej) &
-        key_equal(P$uo[pi] * ei, P$uo[pj] * ej)
+      if (additive) {
+        di <- D[pi, , drop = FALSE]
+        dj <- D[pj, , drop = FALSE]
+        same <- both & key_equal(hi, hj) & key_equal(P$lo[pi] + di, P$lo[pj] + dj) &
+          key_equal(P$uo[pi] + di, P$uo[pj] + dj)
+      } else {
+        ei <- exp(D[pi, , drop = FALSE])
+        ej <- exp(D[pj, , drop = FALSE])
+        same <- both & key_equal(hi, hj) & key_equal(P$lo[pi] * ei, P$lo[pj] * ej) &
+          key_equal(P$uo[pi] * ei, P$uo[pj] * ej)
+      }
       hit <- which(same, arr.ind = TRUE)
       if (nrow(hit)) {
         # In the order (-HR, K, enumeration) with K equal and i < j, i comes
@@ -324,9 +350,10 @@ mr_exp_exact_selector <- function(P) {
 mr_exp_exact_literal <- function(P, b, m1_threshold = Inf) {
   ns <- asNamespace("forestsearch")
   d <- b - P$beta_obs
+  move <- if (isTRUE(P$additive)) function(x) x + d else function(x) x * exp(d)
   tab <- data.table::data.table(grp = as.numeric(P$kk), K = P$K, n = P$n, E = P$E, d1 = P$d1,
-                                m1 = P$m1, m0 = P$m0, HR = P$hr * exp(d),
-                                `L(HR)` = P$lo * exp(d), `U(HR)` = P$uo * exp(d))
+                                m1 = P$m1, m0 = P$m0, HR = move(P$hr),
+                                `L(HR)` = move(P$lo), `U(HR)` = move(P$uo))
   tab <- tab[is.finite(b)]
   # Search: effect screen, then format_search_results() order.
   hs <- tab[tab$HR > P$hr_threshold]
@@ -402,9 +429,20 @@ mr_exp_exact_forest_ci <- function(df.analysis, args, mr_inference_args, calibra
   acall <- analysis$args_call_all
 
   # Received settings.
-  if (!is.null(a$outcome_type) && !identical(a$outcome_type, "survival"))
-    refuse("outcome_type: the native search received outcome_type = ", a$outcome_type, ".")
-  if (!is.null(a$estimator_fn)) refuse("outcome_type: the native search used a GLM estimator.")
+  binary <- identical(a$outcome_type, "binary")
+  measure <- "HR"
+  if (binary) {
+    measure <- analysis$effect_measure
+    if (is.null(measure)) measure <- acall$effect_measure
+    if (!(length(measure) == 1L && isTRUE(measure %in% c("OR", "RR", "RD"))))
+      refuse("effect_measure: the native search resolved effect_measure = ", paste(measure, collapse = ", "),
+             "; the forest-search route supports \"OR\", \"RR\" or \"RD\" for binary outcomes.")
+    if (is.null(a$estimator_fn)) mismatch("The native binary search received no effect estimator.")
+  } else {
+    if (!is.null(a$outcome_type) && !identical(a$outcome_type, "survival"))
+      refuse("outcome_type: the native search received outcome_type = ", a$outcome_type, ".")
+    if (!is.null(a$estimator_fn)) refuse("outcome_type: the native search used a GLM estimator.")
+  }
   if (!is.null(a$adjust_covariates)) refuse("adjust_covariates: the native search received covariates.")
   if (!identical(a$disable_effect_floor, FALSE))
     refuse("sg_focus: the native search ran with its effect floor disabled.")
@@ -418,7 +456,10 @@ mr_exp_exact_forest_ci <- function(df.analysis, args, mr_inference_args, calibra
       refuse("sg_focus: the consistency stage received sg_focus = ", cons$sg_focus, ".")
     if (!identical(match.arg(cons$consistency_method, c("resample", "split")), "resample"))
       refuse("consistency_method: the consistency stage received ", cons$consistency_method[1L], ".")
-    if (!is.null(cons$estimator_fn)) refuse("outcome_type: the consistency stage used a GLM estimator.")
+    if (!binary && !is.null(cons$estimator_fn))
+      refuse("outcome_type: the consistency stage used a GLM estimator.")
+    if (binary && (is.null(cons$estimator_fn) || is.null(cons$glm_resample_spec)))
+      mismatch("The native binary consistency stage received no GLM estimator or resampling spec.")
     if (!is.null(cons$stop_threshold))
       refuse("stop_threshold: the consistency stage received stop_threshold = ", cons$stop_threshold,
              "; pass stop_threshold = NULL.")
@@ -442,7 +483,35 @@ mr_exp_exact_forest_ci <- function(df.analysis, args, mr_inference_args, calibra
   if (!is.null(cons) && !isTRUE(all.equal(cons$hr.consistency, acall$hr.consistency, tolerance = 0)))
     mismatch("The consistency stage received hr.consistency = ", cons$hr.consistency,
              " but the search recorded ", acall$hr.consistency, ".")
-  for (nm in names(settings))
+  adverse <- TRUE
+  if (binary) {
+    # The binary search and consistency stage work on the comparison scale (log
+    # for OR/RR, identity for RD): the search threshold is received as such,
+    # the consistency-stage re-filter uses the same value, and the
+    # has_subgroups gate and the closed-form rate use the resolved
+    # consistency threshold (R/forestsearch_main.R:3652-3658, 3713-3737).
+    adverse <- if (is.null(acall$adverse_outcome)) TRUE else isTRUE(acall$adverse_outcome)
+    natural <- acall$consistency.threshold
+    cmp <- if (is.numeric(natural) && length(natural) == 1L)
+      (if (measure %in% c("OR", "RR")) log(natural) else natural) else NA_real_
+    if (!is.null(cons)) {
+      spec_c <- cons$glm_resample_spec
+      if (!identical(spec_c$effect_measure, measure) || !identical(isTRUE(spec_c$adverse_outcome), adverse) ||
+          !is.null(spec_c$adjust_covariates))
+        mismatch("The consistency stage's resampling spec differs from the native search's settings.")
+      if (!isTRUE(all.equal(spec_c$comparison_threshold, cmp, tolerance = 0)) ||
+          !isTRUE(all.equal(cons$consistency_threshold, cmp, tolerance = 0)))
+        mismatch("The consistency stage's comparison threshold (", spec_c$comparison_threshold,
+                 ") differs from the recorded consistency threshold (", cmp, ").")
+      if (!isTRUE(all.equal(cons$hr.threshold, a$hr.threshold, tolerance = 0)))
+        mismatch("The consistency stage's effect threshold differs from the search's.")
+    }
+    settings$hr.threshold.consistency <- a$hr.threshold
+    settings$gate_threshold <- cmp
+    settings$comparison_threshold <- cmp
+    settings$additive <- TRUE
+  }
+  for (nm in setdiff(names(settings), "additive"))
     if (!is.numeric(settings[[nm]]) || length(settings[[nm]]) != 1L || is.na(settings[[nm]]))
       mismatch("The native setting ", nm, " could not be resolved.")
 
@@ -453,15 +522,18 @@ mr_exp_exact_forest_ci <- function(df.analysis, args, mr_inference_args, calibra
   tn <- acall$treat.name
   n <- nrow(df.analysis)
   same <- function(x, y) length(x) == length(y) && identical(unname(as.numeric(x)), unname(as.numeric(y)))
-  if (!all(c(on, en, tn, id.name) %in% names(df.analysis)) ||
-      !same(a$yy, df.analysis[[on]]) || !same(a$dd, df.analysis[[en]]) ||
+  # Binary: forestsearch() sets the event vector to 1 for every subject
+  # (R/forestsearch_main.R:3469); the outcome is the only response column.
+  event_ref <- if (binary) rep(1, n) else df.analysis[[en]]
+  if (!all(c(on, if (!binary) en, tn, id.name) %in% names(df.analysis)) ||
+      !same(a$yy, df.analysis[[on]]) || !same(a$dd, event_ref) ||
       !same(a$tt, df.analysis[[tn]]) || nrow(a$zz) != n)
     mismatch("Alignment check failed: the native search's outcome, event and treatment vectors ",
              "differ from the analysis data's columns or row order.")
   ids <- as.character(df.analysis[[id.name]])
   if (anyNA(ids) || anyDuplicated(ids) || any(!nzchar(ids)))
     mismatch("Alignment check failed: the analysis subject identifiers are not unique.")
-  if (!is.null(cons) && (!same(cons$df$Y, df.analysis[[on]]) || !same(cons$df$Event, df.analysis[[en]]) ||
+  if (!is.null(cons) && (!same(cons$df$Y, df.analysis[[on]]) || !same(cons$df$Event, event_ref) ||
                          !same(cons$df$Treat, df.analysis[[tn]]) ||
                          !identical(as.character(cons$df$id), ids)))
     mismatch("Alignment check failed: the consistency stage's data differ from the analysis data.")
@@ -563,10 +635,17 @@ mr_exp_exact_forest_ci <- function(df.analysis, args, mr_inference_args, calibra
   tab <- tab[, 1:10]
   names(tab) <- c("kk", "K", "n", "E", "d1", "m1", "m0", "HR", "L", "U")
   candidates <- stats::setNames(en_all$members[family_rows], st$label[family_rows])
-  frame <- df.analysis[, c(on, en, tn), drop = FALSE]
-  spec <- list(outcome_type = "survival", effect_measure = "HR", treat.name = tn,
-               outcome.name = on, event.name = en, offset.name = NULL,
-               adjust_covariates = NULL, adverse_outcome = TRUE)
+  if (binary) {
+    frame <- df.analysis[, c(on, tn), drop = FALSE]
+    spec <- list(outcome_type = "binary", effect_measure = measure, treat.name = tn,
+                 outcome.name = on, event.name = NULL, offset.name = NULL,
+                 adjust_covariates = NULL, adverse_outcome = adverse)
+  } else {
+    frame <- df.analysis[, c(on, en, tn), drop = FALSE]
+    spec <- list(outcome_type = "survival", effect_measure = "HR", treat.name = tn,
+                 outcome.name = on, event.name = en, offset.name = NULL,
+                 adjust_covariates = NULL, adverse_outcome = TRUE)
+  }
   fit <- fs_ff_fit(frame, candidates, spec, include_complement = TRUE, subject_id = ids)
   bad <- which(!is.finite(fit$beta_sub) | !is.finite(fit$se_sub) | !(fit$se_sub > 0) |
                  colSums(!is.finite(fit$Psi[, seq_len(G), drop = FALSE])) > 0L)
@@ -575,9 +654,10 @@ mr_exp_exact_forest_ci <- function(df.analysis, args, mr_inference_args, calibra
       "The replay family has ", length(bad), " candidate(s) without a finite coefficient, scale or ",
       "influence (first: ", names(candidates)[bad[1L]], "). The native search would fall back to ",
       "random splitting for such a candidate, which the replay cannot reproduce.")
-  gap <- max(abs(fit$beta_sub - log(tab$HR)))
+  gap <- max(abs(fit$beta_sub - if (binary) tab$HR else log(tab$HR)))
   if (!(gap <= 1e-8))
-    mismatch("The fitted coefficients differ from the search's log hazard ratios (max ", gap, ").")
+    mismatch("The fitted coefficients differ from the search's ",
+             if (binary) "working-scale estimates" else "log hazard ratios", " (max ", gap, ").")
 
   P <- mr_exp_exact_params(tab, fit$beta_sub, fit$se_sub, settings)
   select <- mr_exp_exact_selector(P)

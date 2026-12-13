@@ -473,7 +473,9 @@ test_that("each unsupported setting is refused by name", {
   refused(call_with(sg_focus = "hr"), "sg_focus")
   refused(call_with(sg_focus = "maxeff"), "sg_focus")
   refused(call_with(consistency_method = "split"), "consistency_method")
-  refused(call_with(outcome_type = "binary"), "outcome_type")
+  # Binary outcomes are supported (test-mr-exp-binary-exact.R); other GLM
+  # outcome types are still refused.
+  refused(call_with(outcome_type = "continuous"), "outcome_type")
   refused(call_with(effect_measure = "OR"), "effect_measure")
   refused(call_with(use_lasso = TRUE), "use_lasso")
   refused(call_with(use_grf = TRUE), "use_grf")

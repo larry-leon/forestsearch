@@ -105,16 +105,19 @@ size and fit all passed), in enumeration order, after a finite
 at their observed values: the strict effect screen, the native
 \code{has_subgroups} gate, the inclusive consistency-stage re-filter,
 near-duplicate removal exactly as \code{remove_near_duplicate_subgroups()} keys
-and orders it (hazard ratios and limits moved by \code{exp(b - b_observed)}),
-the \code{N.x < 10} rule, the rounded closed-form consistency rule
-\code{round(max(0, 2 * pnorm((b - log(hr.consistency)) / se) - 1), pconsistency.digits) >= pconsistency.threshold}, and the
+and orders it (hazard ratios and limits moved by \code{exp(b - b_observed)};
+for binary outcomes the working-scale estimate and limits move by
+\code{b - b_observed}), the \code{N.x < 10} rule, the rounded closed-form consistency
+rule \code{round(max(0, 2 * pnorm((b - c) / se) - 1), pconsistency.digits) >= pconsistency.threshold} with \code{c = log(hr.consistency)} for survival and the
+native comparison-scale consistency threshold for binary outcomes, and the
 \code{sort_subgroups(, "maxeffCons")} order with its ties. Before any interval
 is computed, the replay must reproduce the native filter tallies, the
 native effect-screen survivors, the native consistency passers and their
 rounded consistency values, and the native winner; a disagreement is an
 error of class \code{mr_exp_forest_mismatch}. Supported settings:
 \code{sg_focus = "maxeffCons"}, \code{consistency_method = "resample"}, survival
-outcomes, \code{use_lasso}, \code{use_grf} and \code{use_dina} FALSE with no GRF or DINA
+outcomes (Cox hazard ratio) or binary outcomes with \code{effect_measure} \code{"OR"},
+\code{"RR"} or \code{"RD"} (treatment-only fits), \code{use_lasso}, \code{use_grf} and \code{use_dina} FALSE with no GRF or DINA
 cuts, \code{max_subgroups_search = Inf}, \code{stop_threshold = NULL} (it must be
 passed explicitly; \code{forestsearch()} defaults it to
 \code{pconsistency.threshold}) and \code{adjust_covariates = NULL}. Anything else is

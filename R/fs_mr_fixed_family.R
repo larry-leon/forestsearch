@@ -127,6 +127,10 @@ fs_ff_fit <- function(data, candidates, spec, include_complement = TRUE,
     } else {
       y <- if (spec$outcome_type == "survival") data[[spec$event.name]] else
         data[[spec$outcome.name]]
+      # The native binary estimator checks existence on the adverse scale,
+      # after flipping Y when adverse_outcome = FALSE
+      # (R/glm_effect_estimators.R:408-427).
+      if (spec$outcome_type == "binary" && isFALSE(spec$adverse_outcome)) y <- 1L - y
       cells <- .fs_binary_cells(y[ix], treatment[ix])
     }
     reason <- .fs_existence_reason(spec$effect_measure, cells)

@@ -74,17 +74,20 @@
 #' at their observed values: the strict effect screen, the native
 #' `has_subgroups` gate, the inclusive consistency-stage re-filter,
 #' near-duplicate removal exactly as `remove_near_duplicate_subgroups()` keys
-#' and orders it (hazard ratios and limits moved by `exp(b - b_observed)`),
-#' the `N.x < 10` rule, the rounded closed-form consistency rule
-#' `round(max(0, 2 * pnorm((b - log(hr.consistency)) / se) - 1),
-#' pconsistency.digits) >= pconsistency.threshold`, and the
+#' and orders it (hazard ratios and limits moved by `exp(b - b_observed)`;
+#' for binary outcomes the working-scale estimate and limits move by
+#' `b - b_observed`), the `N.x < 10` rule, the rounded closed-form consistency
+#' rule `round(max(0, 2 * pnorm((b - c) / se) - 1), pconsistency.digits) >=
+#' pconsistency.threshold` with `c = log(hr.consistency)` for survival and the
+#' native comparison-scale consistency threshold for binary outcomes, and the
 #' `sort_subgroups(, "maxeffCons")` order with its ties. Before any interval
 #' is computed, the replay must reproduce the native filter tallies, the
 #' native effect-screen survivors, the native consistency passers and their
 #' rounded consistency values, and the native winner; a disagreement is an
 #' error of class `mr_exp_forest_mismatch`. Supported settings:
 #' `sg_focus = "maxeffCons"`, `consistency_method = "resample"`, survival
-#' outcomes, `use_lasso`, `use_grf` and `use_dina` FALSE with no GRF or DINA
+#' outcomes (Cox hazard ratio) or binary outcomes with `effect_measure` `"OR"`,
+#' `"RR"` or `"RD"` (treatment-only fits), `use_lasso`, `use_grf` and `use_dina` FALSE with no GRF or DINA
 #' cuts, `max_subgroups_search = Inf`, `stop_threshold = NULL` (it must be
 #' passed explicitly; `forestsearch()` defaults it to
 #' `pconsistency.threshold`) and `adjust_covariates = NULL`. Anything else is
